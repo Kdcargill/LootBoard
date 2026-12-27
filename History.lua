@@ -52,6 +52,10 @@ local function Build()
     rule:SetPoint("TOPRIGHT", -1, -HEAD + 1)
     window.close = Style.CloseButton(window, function() ns.ToggleHistory() end)
     window.close:SetPoint("TOPRIGHT", -9, -9)
+    window.showAll = Style.AllButtons(window, 9, function(small)
+        for _, item in ipairs(list) do item.rec.expanded = not small or nil end
+        Draw()
+    end)
     window.empty = Style.Text(window, 12)
     window.empty:SetPoint("TOPLEFT", 14, -HEAD - 12)
     window.empty:SetTextColor(1, 1, 1, Style.DIM)
@@ -189,6 +193,7 @@ function Draw()
     window.title:SetTextColor(Style.Accent())
     window.paint()
     window.empty:SetShown(#list == 0)
+    window.showAll(#list > 0)
     Move(ns.db.animate and 0 or 1)
 end
 

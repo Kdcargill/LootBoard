@@ -93,6 +93,39 @@ function Style.CloseButton(frame, onClick)
     return close
 end
 
+-- Expand all and collapse all, left of a close button that is `edge` from the corner. onClick(small) does it.
+-- Returns a function that shows or hides them.
+function Style.AllButtons(frame, edge, onClick)
+    local function make(sign, title, place, small)
+        local btn = CreateFrame("Button", nil, frame)
+        btn:SetSize(16, 16)
+        btn:SetPoint("TOPRIGHT", -edge - place * 19, -edge)
+        Style.Button(btn, "", function() onClick(small) end)
+        for i = 1, sign == "+" and 2 or 1 do
+            local line = btn:CreateTexture(nil, "ARTWORK")
+            line:SetColorTexture(1, 1, 1, 0.75)
+            line:SetSize(i == 1 and 8 or 2, i == 1 and 2 or 8)
+            line:SetPoint("CENTER")
+        end
+        local enter, leave = btn:GetScript("OnEnter"), btn:GetScript("OnLeave")
+        btn:SetScript("OnEnter", function()
+            enter()
+            Style.Tooltip(btn, title, {})
+        end)
+        btn:SetScript("OnLeave", function()
+            leave()
+            if GameTooltip:IsOwned(btn) then GameTooltip:Hide() end
+        end)
+        return btn
+    end
+    frame.collapse = make("-", "Collapse all", 1, true)
+    frame.expand = make("+", "Expand all", 2, false)
+    return function(shown)
+        frame.collapse:SetShown(shown)
+        frame.expand:SetShown(shown)
+    end
+end
+
 -- The shade behind a list row: a tint of the item's quality, every other row a little
 -- lighter, stronger for the winner.
 local SHADE = { [2] = { 0.12, 1, 0 }, [3] = { 0, 0.44, 0.87 }, [4] = { 0.64, 0.21, 0.93 }, [5] = { 1, 0.5, 0 } }

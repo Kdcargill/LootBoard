@@ -235,6 +235,25 @@ def expand_and_make_small():
     """)
 
 @test
+def expand_all_and_collapse_all():
+    game().execute("""
+      history[7]={} for i=1,3 do history[7][i]=D(3,i,{R("Ann","MAGE",3),R("Bob","WARRIOR",4)}) end update(7,1) local w=LootBoardFrame
+      local function signs(t) local s="" for _,l in ipairs(t) do s=s..(l.item or l).sign.text end return s end
+      assert(w.expand.shown and w.collapse.shown and signs(cards())=="---")
+      w.collapse.scripts.OnClick(w.collapse) assert(signs(cards())=="+++" and rows(cards()[2])=="")
+      update(7,1) assert(signs(cards())=="+++","an update expanded them")
+      local c=cards()[2].item c.scripts.OnClick(c,"LeftButton") assert(signs(cards())=="+-+")
+      w.expand.scripts.OnClick(w.expand) assert(signs(cards())=="---" and rows(cards()[2])=="Ann:greed:")
+      w.collapse.scripts.OnClick(w.collapse) history[7][4]=D(3,4,{R("Ann","MAGE",3)}) update(7,1) assert(signs(cards())=="+++-","a new item follows the options")
+      w.expand.scripts.OnEnter(w.expand) assert(GameTooltip.owner==w.expand) w.expand.scripts.OnLeave(w.expand) assert(GameTooltip.owner==nil)
+      SlashCmdList.LOOTBOARD("") local h=LootBoardHistory assert(signs(lines())=="++++")
+      h.expand.scripts.OnClick(h.expand) assert(signs(lines())=="----" and signs(cards())=="+++-","each window has its own")
+      h.collapse.scripts.OnClick(h.collapse) assert(signs(lines())=="++++")
+      ns.db.width=200 ns.Apply() assert(not w.count.shown) ns.db.width=250 ns.Apply() assert(w.count.shown)
+      ns.CloseAll() SlashCmdList.LOOTBOARD("test") SlashCmdList.LOOTBOARD("test") assert(not w.shown)
+    """)
+
+@test
 def who_is_left_in_the_tooltip():
     game().execute("""
       history[7]={D(3,1,{R("Ann","MAGE",4),R("Bob","WARRIOR",4)})} update(7,1) local l=cards()[1].item

@@ -11,7 +11,7 @@ A loot roll addon for **World of Warcraft: Forever**. One small window shows eve
 *Preview drawn from the addon's own code, with made-up rolls.*
 
 ## What it does
-- **One window for all rolls.** Every item your group can roll on, with a bar for the time left. It keeps its size and scrolls. Click an item to make it small or expand it.
+- **One window for all rolls.** Every item your group can roll on, with a bar for the time left. It keeps its size and scrolls. Click an item to make it small or expand it, or use the + and - buttons at the top for all of them.
 - **Roll right there.** Need, Greed and Pass sit under each item, in place of the game's own roll windows. A button is gray when you can't pick it, and pointing at it says why. LootBoard never rolls by itself.
 - **Everyone's roll.** Name in class color, class icon, what they chose, and their number. The game gives the numbers when the roll ends. The winner gets a check mark. Point at an item to see who is still choosing, or at its icon for its stats.
 - **List of rolls.** `/lootboard` opens every roll of this session, with who won.

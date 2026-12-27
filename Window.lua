@@ -317,10 +317,12 @@ function Layout()
         window.count:SetText(#open == 1 and "1 item" or #open .. " items")
         window.count:SetTextColor(1, 1, 1, Style.DIM)
     end
+    window.count:SetShown(ns.db.width >= 230) -- no room for it beside the name in a narrow window
     window.title:SetTextColor(Style.Accent())
     window.paint()
     if show then
-        window.title:SetText(ns.testing and "LootBoard |cffffffffTest mode|r" or "LootBoard")
+        window.title:SetText(ns.testing and "Test mode" or "LootBoard")
+        window.showAll(#open > 0)
         window.empty:SetShown(#open == 0)
         window:Show()
     end
@@ -377,8 +379,12 @@ local function CreateWindow()
         if ns.CloseAll(true) then ns.Say("choose Need, Greed or Pass first; the rest is closed.") end
     end)
     window.close:SetPoint("TOPRIGHT", -6, -6)
+    window.showAll = Style.AllButtons(window, 6, function(small)
+        for _, e in ipairs(open) do e.rec.small = small end
+        Layout()
+    end)
     window.count = Style.Text(window, 11)
-    window.count:SetPoint("TOPRIGHT", -28, -9)
+    window.count:SetPoint("TOPRIGHT", -66, -9)
     window.count:SetTextColor(1, 1, 1, Style.DIM)
     window.empty = Style.Text(window, 11)
     window.empty:SetPoint("CENTER")
