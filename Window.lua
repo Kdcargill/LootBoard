@@ -1,0 +1,485 @@
+-- RollCall: the window with every item being rolled on, one part per item.
+local _, ns = ...
+local Style = ns.Style
+
+local PAD, BAR = 10, 4
+local CHOICES = 24           -- the buttons to roll with
+local SETTLE = 0.3           -- a button that just moved under the mouse takes no click for this long
+local ROW = Style.ROW
+local HEAD = 28              -- the title bar
+
+local window
+local open = {}    -- { rec, closeAt, part }, oldest first
+local parts = {}   -- the frames on the window from top to bottom, also those on their way out
+local spare = {}   -- frames to use again
+local moving = false
+local Layout, Move
+
+local function PlaceWindow()
+    window:SetSize(ns.db.width, ns.db.height)
+    Style.Place(window, ns.db, 355, 160)
+end
+local function Moved(x, y)
+    ns.db.x, ns.db.y = x, y
+    PlaceWindow()
+end
+
+-- Once closed, later rolls in the same fight don't bring it back.
+local function Close(entry)
+    entry.rec.show, entry.rec.open = false, nil
+    for i, e in ipairs(open) do
+        if e == entry then table.remove(open, i) break end
+    end
+    Layout()
+end
+
+function ns.Dismiss(rec)
+    for _, e in ipairs(open) do
+        if e.rec == rec then return Close(e) end
+    end
+    rec.show = false
+end
+
+-- Does an item show everyone's roll? As the options say, until you click it.
+local function Expanded(rec)
+    if rec.small ~= nil then return not rec.small end
+    return ns.db.startAs == "open"
+end
+
+-- One item: the same line as in the list of rolls, the time left under it, and
+-- everyone's roll when it is expanded.
+local function NewPart()
+    local part = CreateFrame("Frame", nil, window.items)
+    part:EnableMouse(true)
+    part:SetClipsChildren(true) -- it grows and shrinks over what is in it
+    Style.DragBy(part, window, Moved, true)
+    local item = Style.NewItemLine(part, window, Moved, function(_, mouse)
+        local rec = part.entry.rec
+        if mouse == "RightButton" then -- takes it off the window, but not before you chose
+            if not ns.Choosing(rec) or rec.info.fake then Close(part.entry) end
+            return
+        end
+        rec.small = Expanded(rec)
+        Layout()
+    end)
+    item:SetPoint("TOPLEFT", PAD, 0)
+    item:SetPoint("TOPRIGHT", -PAD, 0)
+    part.item = item
+    part.time = Style.Text(item, 11)
+    part.time:SetPoint("BOTTOMRIGHT", -7, 4)
+
+    -- Time left to roll, under the item: in the item's color, with a bright end.
+    part.bar = CreateFrame("StatusBar", nil, part)
+    part.bar:SetPoint("TOPLEFT", PAD, -Style.LINE)
+    part.bar:SetPoint("TOPRIGHT", -PAD, -Style.LINE)
+    part.bar:SetHeight(BAR)
+    part.bar:SetMinMaxValues(0, 1)
+    part.bar:SetStatusBarTexture(Style.WHITE)
+    local back = part.bar:CreateTexture(nil, "BACKGROUND")
+    back:SetAllPoints()
+    back:SetColorTexture(1, 1, 1, 0.10)
+    part.spark = part.bar:CreateTexture(nil, "OVERLAY")
+    part.spark:SetSize(2, BAR)
+    part.spark:SetColorTexture(1, 1, 1, 0.9)
+
+    -- Need, Greed and Pass, while you can still choose.
+    part.choose = CreateFrame("Frame", nil, part)
+    part.choose:SetHeight(CHOICES)
+    part.buttons = {}
+    for i = 1, 3 do
+        part.buttons[i] = Style.NewChoice(part.choose, function(kind)
+            if GetTime() - part.movedAt >= SETTLE then ns.Choose(part.entry.rec, kind) end
+        end)
+        part.buttons[i]:SetHeight(CHOICES)
+    end
+
+    part.rows = {}
+    return part
+end
+
+local function Over(rec) return rec.info.done or rec.lost or false end
+
+-- What happened to a drop, in a few words.
+function ns.StatusText(rec)
+    local info = rec.info
+    if info.allPassed then return "Everyone passed" end
+    if info.done then
+        local first = info.rolls[1]
+        if first and first.winner then return Style.Colored(first) .. " won" end
+        return "Roll finished"
+    end
+    if rec.lost then return "Roll ended" end
+    local total = #info.rolls + #info.waiting
+    if total == 0 then return "Rolling" end
+    return ("%d of %d chose"):format(#info.rolls, total)
+end
+
+local function UpdateBar(part, k)
+    local rec = part.entry.rec
+    local seconds, left = ns.TimeLeft(rec.info)
+    if Over(rec) or not seconds then
+        part.bar:Hide()
+        part.time:SetText("")
+        return
+    end
+    part.bar:SetShown(ns.db.showBar)
+    left = Style.Near(part.left or left, left, k or 1, 0.0005)
+    part.left = left
+    part.bar:SetValue(left)
+    part.spark:ClearAllPoints()
+    part.spark:SetPoint("LEFT", math.max(0, left * (ns.db.width - 2 * PAD) - 2), 0)
+    seconds = math.max(0, math.ceil(seconds))
+    part.time:SetText(("%d:%02d"):format(math.floor(seconds / 60), seconds % 60))
+    if seconds <= 10 then part.time:SetTextColor(unpack(Style.BAD)) else part.time:SetTextColor(1, 1, 1, 0.8) end
+end
+
+-- The rolls to list: people who passed can be left out in the options.
+function ns.ShownRolls(rec)
+    if ns.db.showPasses then return rec.info.rolls end
+    local list = {}
+    for _, r in ipairs(rec.info.rolls) do if r.kind ~= "pass" then list[#list + 1] = r end end
+    return list
+end
+
+local function Fill(part, entry, index)
+    part.entry = entry
+    local rec, db = entry.rec, ns.db
+    local expanded = Expanded(rec)
+    part:SetWidth(db.width)
+    Style.FillItemLine(part.item, rec, index, expanded)
+    if db.barColor == "accent" then part.bar:SetStatusBarColor(Style.Accent())
+    else part.bar:SetStatusBarColor(Style.QualityColor(rec.quality)) end
+
+    -- From the item's top to the first name. The bar's strip stays when the
+    -- bar goes, so the list doesn't jump.
+    local height = Style.LINE + (db.showBar and BAR or 0) + 2
+    local choosing = ns.Choosing(rec)
+    if choosing ~= part.choosing then part.movedAt = GetTime() end
+    part.choosing = choosing
+    part.choose:SetShown(choosing)
+    if choosing then
+        local roll, wide = rec.roll, (db.width - 2 * PAD - 8) / 3
+        part.choose:ClearAllPoints()
+        part.choose:SetPoint("TOPLEFT", PAD, -height)
+        part.choose:SetPoint("TOPRIGHT", -PAD, -height)
+        for i, b in ipairs(part.buttons) do
+            b:SetWidth(wide)
+            b:ClearAllPoints()
+            b:SetPoint("TOPLEFT", (i - 1) * (wide + 4), 0)
+        end
+        part.buttons[1].paint("need", roll.canNeed, roll.whyNeed)
+        if roll.canTransmog then part.buttons[2].paint("transmog", true)
+        else part.buttons[2].paint("greed", roll.canGreed, roll.whyGreed) end
+        part.buttons[3].paint("pass", true)
+        height = height + CHOICES + 2
+    end
+    local left = PAD + Style.INDENT
+    part.rowsLeft = left
+    local rolls = expanded and ns.ShownRolls(rec) or {}
+    -- made small: the names stay until the item has closed over them
+    part.closing = not expanded and part.tall and ns.db.animate or false
+    if not part.closing then
+        part.rows = Style.MatchRows(part.rows, rolls, part)
+        for i, roll in ipairs(rolls) do
+            local row = part.rows[i]
+            Style.FillRollRow(row, roll, rec.quality, i)
+            row.to = height
+            row:Show()
+            height = height + ROW
+        end
+    end
+
+    if #rolls > 0 then height = height + 4 end
+    part.full = height
+    UpdateBar(part)
+end
+
+-- Scrolls to a height, as far as there is something to see. It gets there in Move.
+local function Most() return math.max(0, math.ceil(window.full - window.view:GetHeight())) end
+local function ScrollTo(value)
+    window.scrolled = math.max(0, math.min(Most(), value))
+    moving = true
+end
+
+local function ShowScroll()
+    local most, at = Most(), window.scrollAt
+    window.view:SetVerticalScroll(at)
+    local bar = window.bar
+    bar:SetShown(most > 0)
+    if most > 0 then
+        local view = window.view:GetHeight()
+        bar:GetThumbTexture():SetSize(4, math.max(24, view * view / (view + most)))
+        window.quiet = true
+        bar:SetMinMaxValues(0, most)
+        bar:SetValue(math.min(most, at))
+        window.quiet = false
+    end
+end
+
+local function Release(part)
+    part:Hide()
+    part.entry, part.leaving, part.tall, part.y, part.left, part.choosing, part.closing = nil, nil, nil, nil, nil, nil, nil
+    for _, row in ipairs(part.rows) do row.who, row.at = nil, nil row:Hide() end
+    spare[#spare + 1] = part
+end
+
+-- Brings everything k of the way to where it belongs (1: all the way). Only the heights
+-- of the items change; each one stands right under the one above it, so they never overlap.
+function Move(k)
+    moving = false
+    local Near = Style.Near
+    local closing = window.target == 0
+    window.alpha = Near(window.alpha, window.target, k, 0.02)
+    window:SetAlpha(window.alpha)
+    if window.alpha ~= window.target then
+        moving = true
+    elseif closing then
+        for _, part in ipairs(parts) do Release(part) end
+        wipe(parts)
+        window:Hide()
+        return
+    end
+    if closing then return end -- the whole window fades as it is
+
+    local y = 8
+    for i = #parts, 1, -1 do
+        local part = parts[i]
+        if part.leaving and (k == 1 or part.tall < 1) then
+            table.remove(parts, i)
+            Release(part)
+        end
+    end
+    for _, part in ipairs(parts) do
+        local height, alpha = part.leaving and 0 or part.full, part.leaving and 0 or 1
+        part.tall = Near(part.tall, height, k)
+        part.alpha = Near(part.alpha, alpha, k, 0.02)
+        if part.tall ~= height or part.alpha ~= alpha or part.leaving then moving = true end
+        if Style.MoveRows(part.rows, k, part.rowsLeft, PAD) then moving = true end
+        if part.closing and part.tall == part.full then
+            part.closing = false
+            part.rows = Style.MatchRows(part.rows, {}, part)
+        end
+        part:SetHeight(math.max(1, part.tall))
+        part:SetAlpha(part.alpha)
+        if part.at ~= y then
+            part.at = y
+            part:ClearAllPoints()
+            part:SetPoint("TOPLEFT", 0, -y)
+        end
+        y = y + part.tall
+    end
+    window.items:SetSize(ns.db.width, math.max(window.full, y + 4))
+    window.scrollAt = Near(window.scrollAt, window.scrolled, k)
+    if window.scrollAt ~= window.scrolled then moving = true end
+    ShowScroll()
+end
+
+function Layout()
+    if not window then return end
+    local show = #open > 0 or ns.testing == true -- in test mode it stays, to be placed
+    local fresh = not window:IsShown()
+    if show and fresh then window.alpha = 0 end
+    window.target = show and 1 or 0
+
+    local stays = {}
+    for _, e in ipairs(open) do stays[e] = true end
+    for _, part in ipairs(parts) do
+        if not part.leaving and not stays[part.entry] then
+            if GameTooltip:IsOwned(part.item) or GameTooltip:IsOwned(part.item.hover) then GameTooltip:Hide() end
+            part.leaving = true
+        end
+    end
+    local y, choices = 8, 0
+    for i, e in ipairs(open) do
+        local part = e.part
+        if not part then
+            part = table.remove(spare) or NewPart()
+            e.part, part.entry = part, e
+            parts[#parts + 1] = part
+        end
+        if part.y ~= y then part.movedAt = GetTime() end
+        part.y = y
+        Fill(part, e, i)
+        if not part.tall then -- new: it opens up, or comes in with the window
+            part.tall, part.alpha, part.at = fresh and part.full or 0, fresh and 1 or 0, nil
+        end
+        if part.choosing then choices = choices + 1 end
+        y = y + part.full
+        part:Show()
+        for _, f in ipairs({ part.item, part.item.hover }) do
+            if GameTooltip:IsOwned(f) then f:UpdateTooltip() end
+        end
+    end
+    window.view:SetSize(ns.db.width, ns.db.height - HEAD - 1)
+    window.full = y + 4
+    ScrollTo(window.scrolled)
+    if choices > 0 then
+        window.count:SetText(choices .. " to choose")
+        window.count:SetTextColor(Style.Accent())
+    elseif show then
+        window.count:SetText(#open == 1 and "1 item" or #open .. " items")
+        window.count:SetTextColor(1, 1, 1, Style.DIM)
+    end
+    window.title:SetTextColor(Style.Accent())
+    window.paint()
+    if show then
+        window.title:SetText(ns.testing and "RollCall |cffffffffTest mode|r" or "RollCall")
+        window.empty:SetShown(#open == 0)
+        window:Show()
+    end
+    -- the first step: a new window has everything in its place and only fades in
+    Move(ns.db.animate and 0 or 1)
+end
+
+-- Moves the bars and takes finished items off. Runs only while the window is open.
+local function Tick()
+    local now = GetTime()
+    -- The mouse anywhere on the window holds all of it, so nothing moves away under it.
+    local hold = ns.db.keepOpen or window:IsMouseOver()
+    local closing
+    for _, e in ipairs(open) do
+        local part = e.part
+        if part then
+            local rec = e.rec
+            if part.choosing and not ns.Choosing(rec) then return ns.Offer(rec) end -- too late to choose
+            if not Over(rec) then
+                -- no result came: the time ran out, or we left the group
+                local left = ns.TimeLeft(rec.info)
+                if (left and left < -30) or (not left and now - rec.changed > 330) then
+                    rec.lost = true
+                    Layout()
+                    return
+                end
+            elseif hold then
+                e.closeAt = nil
+            else
+                e.closeAt = e.closeAt or now + ns.db.linger
+                if e.closeAt <= now then closing = e end
+            end
+        end
+    end
+    if closing then Close(closing) end
+end
+
+local function CreateWindow()
+    if window then return end
+    window = CreateFrame("Frame", "RollCallFrame", UIParent)
+    Style.Movable(window)
+    window:EnableMouse(true)
+    window.paint = Style.Panel(window)
+    Style.DragBy(window, window, Moved, true)
+    window.title = Style.Text(window, 13)
+    window.title:SetPoint("TOPLEFT", PAD + 21, -8)
+    window.logo = window:CreateTexture(nil, "ARTWORK")
+    window.logo:SetTexture(ns.LOGO)
+    window.logo:SetSize(16, 16)
+    window.logo:SetPoint("TOPLEFT", PAD, -7)
+    window.title:SetText("RollCall")
+    window.close = Style.CloseButton(window, function()
+        if ns.testing then return ns.StopTest() end
+        if ns.CloseAll(true) then ns.Say("choose Need, Greed or Pass first; the rest is closed.") end
+    end)
+    window.close:SetPoint("TOPRIGHT", -4, -4)
+    window.count = Style.Text(window, 11)
+    window.count:SetPoint("TOPRIGHT", -28, -9)
+    window.count:SetTextColor(1, 1, 1, Style.DIM)
+    window.empty = Style.Text(window, 11)
+    window.empty:SetPoint("CENTER")
+    window.empty:SetText("Waiting for a roll")
+    window.empty:SetTextColor(1, 1, 1, Style.DIM)
+    local rule = window:CreateTexture(nil, "ARTWORK")
+    rule:SetPoint("TOPLEFT", 1, -HEAD + 1)
+    rule:SetPoint("TOPRIGHT", -1, -HEAD + 1)
+    rule:SetHeight(1)
+    rule:SetColorTexture(1, 1, 1, 0.08)
+    -- The items scroll inside the window, which keeps its size.
+    window.view = CreateFrame("ScrollFrame", nil, window)
+    window.view:SetPoint("TOPLEFT", 0, -HEAD)
+    window.items = CreateFrame("Frame", nil, window.view)
+    window.items:SetSize(1, 1)
+    window.view:SetScrollChild(window.items)
+    window.scrolled, window.scrollAt, window.full, window.alpha, window.target = 0, 0, 0, 0, 0
+    window:EnableMouseWheel(true)
+    window:SetScript("OnMouseWheel", function(_, delta)
+        ScrollTo(window.scrolled - delta * 40)
+        if not ns.db.animate then Move(1) end
+    end)
+    local bar = CreateFrame("Slider", nil, window)
+    bar:SetOrientation("VERTICAL")
+    bar:SetWidth(4)
+    bar:SetPoint("TOPRIGHT", -3, -HEAD - 3)
+    bar:SetPoint("BOTTOMRIGHT", -3, 4)
+    bar:SetMinMaxValues(0, 0)
+    bar:SetThumbTexture(Style.WHITE)
+    bar:GetThumbTexture():SetVertexColor(1, 1, 1, 0.35)
+    bar:SetScript("OnValueChanged", function(_, value)
+        if window.quiet then return end -- not dragged, only following
+        window.scrolled, window.scrollAt = value, value
+        window.view:SetVerticalScroll(value)
+    end)
+    window.bar = bar
+    PlaceWindow()
+    window:Hide()
+    local wait = 0
+    window:SetScript("OnUpdate", function(_, elapsed)
+        local k = Style.Ease(elapsed)
+        for _, e in ipairs(open) do if e.part then UpdateBar(e.part, k) end end
+        if moving then Move(k) end
+        wait = wait + elapsed
+        if wait < 0.05 then return end
+        wait = 0
+        Tick()
+    end)
+end
+
+local lastSound = -10
+-- Puts a drop on the window, or updates it if it is already there.
+function ns.Show(rec)
+    if ns.testing and not rec.info.fake then ns.StopTest("real loot dropped, so test mode is off.") end
+    CreateWindow()
+    for _, e in ipairs(open) do
+        if e.rec == rec then return Layout() end
+    end
+    if #open == 0 then window.scrolled, window.scrollAt = 0, 0 end
+    open[#open + 1] = { rec = rec }
+    rec.open = true
+    -- one sound for drops that come together
+    if ns.db.soundNew and GetTime() - lastSound > 1 then
+        lastSound = GetTime()
+        PlaySound(SOUNDKIT.UI_BONUS_LOOT_ROLL_END)
+    end
+    Layout()
+end
+
+function ns.OpenWindow()
+    CreateWindow()
+    Layout()
+end
+
+function ns.OpenCount() return #open end
+
+-- Is the group still rolling on something in the window?
+function ns.RealRolling()
+    for _, e in ipairs(open) do
+        if not e.rec.info.fake and not Over(e.rec) then return true end
+    end
+    return false
+end
+
+-- careful: keep what still waits for your choice. Says if there was any.
+function ns.CloseAll(careful)
+    local kept = {}
+    for _, e in ipairs(open) do
+        if careful and ns.Choosing(e.rec) then kept[#kept + 1] = e else e.rec.show, e.rec.open = false, nil end
+    end
+    open = kept
+    Layout()
+    return #kept > 0
+end
+
+-- After a setting changed.
+function ns.RefreshWindow()
+    if not window then return end
+    PlaceWindow()
+    Layout()
+end

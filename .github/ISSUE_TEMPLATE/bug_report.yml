@@ -1,0 +1,33 @@
+name: Bug report
+description: Something in RollCall is broken or shows a Lua error.
+labels: [bug]
+body:
+  - type: input
+    id: version
+    attributes:
+      label: RollCall version
+      description: Shown in the AddOns list on the character screen.
+      placeholder: "0.11.0"
+    validations:
+      required: true
+  - type: textarea
+    id: error
+    attributes:
+      label: Lua error
+      description: The full error text from BugSack or the error window, if there was one.
+      render: text
+  - type: textarea
+    id: steps
+    attributes:
+      label: What happened
+      description: What you did, what you expected, and what happened instead.
+      placeholder: |
+        1. ...
+        2. ...
+    validations:
+      required: true
+  - type: textarea
+    id: addons
+    attributes:
+      label: Other addons
+      description: Does it still happen with only RollCall enabled?

@@ -1,0 +1,5 @@
+# local notes and working files
+CLAUDE.md
+__pycache__/
+*.pyc
+.release/

@@ -1,0 +1,41 @@
+name: Release
+
+on:
+  push:
+    tags: ["v*"]
+
+permissions:
+  contents: write  # the packager creates the GitHub release
+
+jobs:
+  release:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v5
+        with:
+          fetch-depth: 0  # the packager reads the tags for the version
+      # The packager treats any tag without "beta" or "alpha" in it as a full release, so only
+      # vX.Y.Z and vX.Y.Z-beta.N get through. There is no CurseForge upload: GitHub only.
+      - name: Check the tag, the version and the changelog
+        run: |
+          tag="${GITHUB_REF_NAME}"
+          version="${tag#v}"; base="${version%%-*}"
+          if ! [[ "$tag" =~ ^v[0-9]+\.[0-9]+\.[0-9]+(-beta\.[0-9]+)?$ ]]; then
+            echo "::error::'$tag' is neither a full release (v1.0.0) nor a beta (v1.0.0-beta.1). Nothing was published."
+            exit 1
+          fi
+          if [ "$version" != "$base" ] && git rev-parse -q --verify "refs/tags/v$base" >/dev/null; then
+            echo "::error::v$base is already released. Number the beta for the next release."
+            exit 1
+          fi
+          if ! awk -v h="## [$version]" 'index($0, h) == 1 {found=1; next} found && /^## \[/ {exit} found && NF {body=1} END {exit !(found && body)}' CHANGELOG.md; then
+            echo "::error::CHANGELOG.md has no filled-in '## [$version]' section. Write what changed before tagging."
+            exit 1
+          fi
+          if ! grep -qx "## Version: $version" RollCall.toc; then
+            echo "::error::RollCall.toc doesn't say '## Version: $version'."
+            exit 1
+          fi
+      - uses: BigWigsMods/packager@v2
+        env:
+          GITHUB_OAUTH: ${{ secrets.GITHUB_TOKEN }}

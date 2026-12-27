@@ -1,0 +1,15 @@
+package-as: RollCall
+
+manual-changelog:
+  filename: CHANGELOG.md
+  markup-type: markdown
+
+ignore:
+  - tests
+  - screenshots
+  - .github
+  - .luacheckrc
+  - .editorconfig
+  - .gitattributes
+  - CONTRIBUTING.md
+  - CLAUDE.md

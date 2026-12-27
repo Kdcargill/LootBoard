@@ -1,0 +1,528 @@
+"""Runs the real addon code in Lua 5.1 against a pretend game. Run: python -I tests/test_rollcall.py"""
+import pathlib
+from lupa.lua51 import LuaRuntime
+
+SRC = pathlib.Path(__file__).parent.parent
+
+GAME = r"""
+clock, chat, timers, frames, history, loaded = 100, {}, {}, {}, {}, {}
+function print(t) chat[#chat+1] = t end
+function GetTime() return clock end
+function wipe(t) for k in pairs(t) do t[k]=nil end return t end
+C_Timer = { After=function(d,f) timers[#timers+1]={at=clock+d,f=f} end }
+-- pretend frames: remember what matters, and fail on any method not listed here
+local M = {}
+local function noop() end
+for _, n in ipairs{"SetFrameStrata","SetMovable","SetClampedToScreen","SetDontSavePosition","StopMovingOrSizing",
+  "EnableMouse","EnableMouseWheel","RegisterForDrag","SetAllPoints","SetJustifyH","SetShadowColor",
+  "SetShadowOffset","SetWordWrap","SetStatusBarTexture","SetMinMaxValues","SetFrameLevel","RegisterForClicks",
+  "SetHighlightTexture","SetVertexColor","SetOrientation","SetValueStep","SetObeyStepOnDrag","SetClipsChildren"} do M[n]=noop end
+function M:StartMoving() self.moving=true end
+function M:SetScript(e,f) self.scripts[e]=f end
+function M:GetScript(e) return self.scripts[e] end
+function M:RegisterEvent(e) self.events[e]=true end
+function M:Show() self.shown=true end
+function M:Hide() local was=self.shown self.shown=false if was and self.scripts.OnHide then self.scripts.OnHide(self) end end
+function M:SetShown(v) assert(type(v)=="boolean","SetShown needs a boolean") self.shown=v end
+function M:IsShown() return self.shown end
+function M:IsMouseOver() return self.over or false end
+function M:GetParent() return self.parent end
+function M:SetPoint(...) self.points[#self.points+1]={...} end
+function M:ClearAllPoints() self.points={} end
+function M:SetSize(w,h) self.w,self.h=w,h end
+function M:SetWidth(w) self.w=w end
+function M:SetHeight(h) self.h=h end
+function M:SetStatusBarColor(r,g,b) self.fill={r,g,b} end
+function M:GetHeight() return self.h end
+function M:SetScale(s) self.scale=s end
+function M:SetAlpha(a) self.alpha=a end
+function M:GetLeft() return 500 end
+function M:GetTop() return 600 end
+function M:GetBottom() return 300 end
+function M:GetStringHeight() return 11 end
+function M:SetFont(p) self.font=p end
+function M:GetFont() return self.font end
+function M:SetText(t) self.text=t end
+function M:SetTextColor(r,g,b) self.color={r,g,b} end
+function M:SetColorTexture(r,g,b,a) self.bgcolor={r,g,b,a} end
+function M:SetValue(v) local old=self.value self.value=v if old~=v and self.scripts.OnValueChanged then self.scripts.OnValueChanged(self,v) end end
+function M:SetScrollChild(c) self.child=c end
+function M:SetVerticalScroll(v) self.scroll=v end
+function M:GetWidth() return self.w end
+function M:GetFrameLevel() return 1 end
+function M:GetEffectiveScale() return 1 end
+function M:GetCenter() return 100,100 end
+function M:SetThumbTexture() self.thumb=self:CreateTexture(nil,"OVERLAY") self.thumb.isThumb=true end
+function M:GetThumbTexture() return self.thumb end
+function M:SetTexture(t) self.tex=t end
+function M:SetAtlas(t) self.tex=t end
+function M:SetTexCoord() end
+function M:SetBlendMode(m) self.blend=m end
+local function New(parent) return setmetatable({scripts={},events={},points={},shown=true,parent=parent},{__index=M}) end
+function M:CreateTexture() return New(self) end
+function M:CreateFontString() return New(self) end
+function CreateFrame(kind,name,parent) local f=New(parent) frames[#frames+1]=f if name then _G[name]=f end return f end
+UIParent = New() UIParent.h=1400
+Minimap = New() Minimap.w=140
+function GetCursorPosition() return 100,200 end
+place={false,"none"} function IsInInstance() return place[1],place[2] end
+sounds={} function PlaySound(id) assert(id) sounds[#sounds+1]=id end
+SOUNDKIT={UI_EPICLOOT_TOAST=31578,UI_BONUS_LOOT_ROLL_END=31581}
+STANDARD_TEXT_FONT="font"
+GameTooltip = { SetText=function(s,t) s.title=t end, AddLine=function(s,l) s.lines[#s.lines+1]=l end, SetOwner=function(s,o) s.owner=o s.lines={} s.title=nil s.link=nil end, SetHyperlink=function(s,l) s.link=l end, Show=noop,
+  Hide=function(s) s.owner=nil end, IsOwned=function(s,o) return s.owner==o end }
+function IsModifiedClick() return false end
+function Ambiguate(n) return (n:gsub("%-.*","")) end
+SlashCmdList={} UISpecialFrames={}
+RAID_CLASS_COLORS={WARRIOR={r=.78,g=.61,b=.43},PRIEST={r=1,g=1,b=1},MAGE={r=.25,g=.78,b=.92},ROGUE={r=1,g=.96,b=.41},DRUID={r=1,g=.49,b=.04}}
+ITEM_QUALITY_COLORS={} for i=0,7 do ITEM_QUALITY_COLORS[i]={r=1,g=1,b=1} end
+C_Texture={GetAtlasInfo=function() return {} end}
+function UnitName() return "Rowan" end
+function UnitClass() return "Rogue","ROGUE" end
+items={[1]={"Junk",1},[2]={"Green",2},[3]={"Blue",3},[4]={"Epic",4},[2140]={"Knife",2},[12940]={"Charge",3},[12640]={"Helm",4},[864]={"T864",2},[1893]={"T1893",2},[1566]={"T1566",2},[7961]={"T7961",3},[6975]={"T6975",3},[7960]={"T7960",3},[8345]={"T8345",3},[14152]={"T14152",4},[14146]={"T14146",4},[19019]={"T19019",5},[17182]={"T17182",5}}
+late={}
+C_Item={GetItemInfo=function(l) local id=tonumber(l:match("item:(%d+)")) local it=items[id]
+  if it and not late[id] then return it[1],l,it[2],60,60,"","",1,"",999 end end}
+Item={CreateFromItemLink=function(_,l) return {IsItemEmpty=function() return false end,
+  ContinueOnItemLoad=function(_,f) loaded[#loaded+1]=f end} end}
+SECRET={}
+-- the game's own roll popups and roll ids
+popups, active, route, rolled = {}, {}, true, {}
+GameEvent={UnregisterInternalEvent=function(e) assert(e=="START_LOOT_ROLL") route=false end}
+function GroupLootContainer_AddRoll(id) popups[#popups+1]=id end
+function geterrorhandler() return function(e) lastError=e end end
+LOOT_ROLL_INELIGIBLE_REASON1="Your class may not roll need on this item."
+function GetLootRollItemInfo(id) local a=active[id] if not a then return end
+  return 99,items[a.item][1],1,items[a.item][2],a.bop,not a.noNeed,true,false,a.noNeed and 1 or 0,0,0,0,false end
+function GetLootRollItemLink(id) return link(active[id].item) end
+function GetLootRollTimeLeft(id) return (active[id].ends-clock)*1000 end
+function GetActiveLootRollIDs() local t={} for id in pairs(active) do t[#t+1]=id end return t end
+function RollOnLoot(id,kind) rolled[#rolled+1]=id..":"..kind if active[id].bop and kind>0 then return end stop(id) end
+function stop(id) active[id]=nil fire("CANCEL_LOOT_ROLL",id) end
+function start(id,item,o) o=o or {} o.item=item o.ends=clock+(o.length or 60) active[id]=o
+  if route then GroupLootContainer_AddRoll(id) end fire("START_LOOT_ROLL",id,(o.length or 60)*1000) end
+function press(c,kind) for _,b in ipairs(c.buttons) do if b.kind==kind then b.scripts.OnClick(b) return true end end end
+function issecretvalue(v) return v==SECRET end
+C_LootHistory={ GetLootHistoryTime=function() return clock*unit end,
+  GetAllEncounterInfos=function() local t={} for id in pairs(history) do t[#t+1]={encounterID=id} end return t end,
+  GetSortedDropsForEncounter=function(id) return history[id] end }
+unit=1
+function advance(s) local stop=clock+s
+  while clock<stop-1e-6 do clock=clock+0.1
+    local now=timers timers={}
+    for _,t in ipairs(now) do if t.at<=clock+1e-6 then t.f() else timers[#timers+1]=t end end
+    if RollCallFrame and RollCallFrame.shown then RollCallFrame.scripts.OnUpdate(RollCallFrame,0.1) end
+    if RollCallHistory and RollCallHistory.shown then RollCallHistory.scripts.OnUpdate(RollCallHistory,0.1) end
+  end end
+function link(id) return "|cff|Hitem:"..id..":0|h["..items[id][1].."]|h|r" end
+function R(name,class,state,roll,win) return {playerName=name,playerGUID="P-"..name,playerClass=class,state=state,roll=roll,isWinner=win or false,isSelf=false} end
+function D(id,key,rolls,o) o=o or {} local d={itemHyperlink=link(id),lootListKey=key,rollInfos=rolls,startTime=(o.start or clock)*unit,
+  duration=(o.duration or 60)*unit,allPassed=o.allPassed or false}
+  for _,r in ipairs(rolls) do if r.isWinner then d.winner=r end end return d end
+function fire(e,...) for _,f in ipairs(frames) do if f.events[e] then f.scripts.OnEvent(f,e,...) end end end
+function update(enc,key) fire("LOOT_HISTORY_UPDATE_DROP",enc,key) advance(0.2) end
+function cards() local t={} for _,f in ipairs(frames) do if f.rows and f.shown and not f.leaving and RollCallFrame.shown then t[#t+1]=f end end table.sort(t,function(a,b) return a.y<b.y end) return t end
+function lines() local t={} for _,f in ipairs(frames) do if f.line and f.rolls and f.shown and RollCallHistory.shown then t[#t+1]=f end end table.sort(t,function(a,b) return a.at<b.at end) for i,f in ipairs(t) do t[i]=f.line end return t end
+function rows(c) local t={} for _,r in ipairs(c.rows) do if r.shown then t[#t+1]=r.name.text..":"..r.roll.tex:match("(%a+)$")..":"..r.number.text end end return table.concat(t," ") end
+"""
+
+def game(before="", animate=False):
+    lua = LuaRuntime(unpack_returned_tuples=True)
+    lua.execute(GAME + before)
+    lua.execute("ns={}")
+    for name in [l for l in (SRC / "RollCall.toc").read_text().split("\n") if l.endswith(".lua")]:
+        load = lua.eval("function(src,name) local f=assert(loadstring(src,name)) f('RollCall',ns) end")
+        load((SRC / name).read_text(encoding="utf-8"), "@" + name)
+    if not animate: lua.execute('RollCallDB=RollCallDB or {} RollCallDB.animate=false')
+    lua.execute('fire("PLAYER_LOGIN")')
+    return lua
+
+TESTS = {}
+def test(fn): TESTS[fn.__name__] = fn
+
+@test
+def one_drop_from_start_to_close():
+    g = game()
+    g.execute("""
+      history[7]={D(3,1,{R("Ann","MAGE",4),R("Bob-Realm","WARRIOR",4)})} update(7,1)
+      c=cards() assert(#c==1) c=c[1]
+      assert(c.item.name.text=="Blue" and RollCallFrame.logo.tex:find("GroupLoot%-Dice")) assert(rows(c)=="") c.item.scripts.OnEnter(c.item) assert(GameTooltip.title=="Still choosing" and not GameTooltip.link and #GameTooltip.lines==2 and GameTooltip.lines[1]:find("Ann"))
+      assert(c.bar.shown and c.bar.value>0.95 and c.time.text=="1:00", c.time.text)
+      history[7][1].rollInfos={R("Ann","MAGE",3),R("Bob-Realm","WARRIOR",4)} advance(30) update(7,1)
+      assert(rows(c)=="Ann:greed:", rows(c)) assert(c.item.status.text=="1 of 2 chose") assert(c.rows[1].class.tex=="classicon-mage" and c.rows[1].class.blend=="ADD")
+      assert(math.abs(c.bar.value-0.5)<0.02) assert(c.rows[1].name.color[1]==.25)
+      history[7][1]=D(3,1,{R("Ann","MAGE",3,99),R("Bob-Realm","WARRIOR",0,5,true)},{start=history[7][1].startTime}) update(7,1)
+      assert(rows(c)=="Bob:need:5 Ann:greed:99", rows(c)) assert(c.rows[1].edge.shown and not c.rows[2].edge.shown)
+      assert(c.item.status.text:find("Bob|r$") and c.item.number.text~="" and c.time.text=="") assert(not c.bar.shown)
+      advance(9) assert(#cards()==1) advance(2) assert(#cards()==0)
+      update(7,1) assert(#cards()==0,"a closed window came back")
+    """)
+
+@test
+def tooltip_and_hover_hold():
+    game().execute("""
+      history[7]={D(4,1,{R("Ann","MAGE",0,5,true)})} update(7,1) c=cards()[1]
+      c.item.hover.scripts.OnEnter(c.item.hover) assert(GameTooltip.link:find("item:4:"))
+      RollCallFrame.over=true advance(60) assert(#cards()==1) RollCallFrame.over=false advance(11) assert(#cards()==0)
+      assert(GameTooltip.owner==nil)
+    """)
+
+@test
+def milliseconds_clock():
+    game("unit=1000").execute("""
+      history[7]={D(3,1,{R("Ann","MAGE",4)})} update(7,1) c=cards()[1]
+      assert(c.time.text=="1:00", c.time.text) advance(45) assert(c.time.text=="0:15", c.time.text)
+    """)
+
+@test
+def quality_filter_and_late_item_data():
+    game().execute("""
+      history[7]={D(1,1,{R("Ann","MAGE",4)})} update(7,1) assert(RollCallFrame==nil)
+      late[2]=true history[7][2]=D(2,2,{R("Ann","MAGE",4)}) update(7,2) assert(RollCallFrame==nil)
+      late[2]=nil for _,f in ipairs(loaded) do f() end assert(#cards()==1 and cards()[1].item.name.text=="Green")
+    """)
+
+@test
+def two_drops_under_one_key_and_two_copies():
+    game().execute("""
+      history[0]={D(3,1,{R("Ann","MAGE",4)}),D(2,1,{R("Ann","MAGE",4)}),D(2,1,{R("Ann","MAGE",4)})} update(0,1)
+      assert(#cards()==3)
+      history[0][2]=D(2,1,{R("Ann","MAGE",3,7,true)},{start=history[0][2].startTime}) update(0,1) assert(#cards()==3)
+    """)
+
+@test
+def more_drops_than_fit():
+    game().execute("""
+      history[7]={} for i=1,6 do history[7][i]=D(3,i,{R("Ann","MAGE",4)}) end update(7,1) assert(#cards()==6)
+      for i=1,2 do history[7][i]=D(3,i,{},{allPassed=true,start=history[7][i].startTime}) end update(7,1)
+      assert(cards()[1].item.status.text=="Everyone passed") advance(11) assert(#cards()==4)
+    """)
+
+@test
+def fixed_size_and_scrolling():
+    game().execute("""
+      history[7]={D(3,1,{R("Ann","MAGE",4)})} update(7,1) local w=RollCallFrame
+      assert(w.w==250 and w.h==370 and not w.bar.shown and w.count.text=="1 item")
+      for i=2,8 do history[7][i]=D(3,i,{R("Ann","MAGE",3),R("Bob","WARRIOR",4)}) end update(7,1)
+      assert(w.h==370 and #cards()==8 and w.bar.shown and w.count.text=="8 items")
+      local all=8 for _,c in ipairs(cards()) do assert(c.parent==w.items and c.points[1][3]==-all) all=all+c.h end
+      all=all+4 assert(w.items.h==all)
+      w.scripts.OnMouseWheel(w,-1) assert(w.view.scroll==40) update(7,1) assert(w.view.scroll==40,"an update moved the list")
+      for i=1,99 do w.scripts.OnMouseWheel(w,-1) end assert(w.view.scroll==all-w.view.h and w.bar.value==w.view.scroll)
+      w.bar:SetValue(10) assert(w.view.scroll==10) w.bar:SetValue(all-w.view.h)
+      for i=3,8 do history[7][i]=D(3,i,{},{allPassed=true,start=history[7][i].startTime}) end update(7,1) advance(11)
+      assert(#cards()==2 and w.view.scroll==0 and w.h==370)
+      ns.db.height=200 ns.Apply() assert(w.h==200)
+      w.close.scripts.OnClick() assert(not w.shown) update(7,1) assert(not w.shown)
+    """)
+
+@test
+def expand_and_make_small():
+    g = game(); g.execute(OPTIONS)
+    g.execute("""
+      for i=1,2 do history[7]=history[7] or {} history[7][i]=D(3,i,{R("Ann","MAGE",3),R("Bob","WARRIOR",4)}) end update(7,1)
+      local c=cards()[1] local tall=c.h assert(c.item.sign.text=="-" and rows(c)~="")
+      c.item.scripts.OnClick(c.item,"LeftButton") assert(c.item.sign.text=="+" and rows(c)=="" and c.h<tall)
+      assert(c.bar.shown and c.time.text~="" and cards()[2].item.sign.text=="-" and cards()[2].points[1][3]==-8-c.h)
+      history[7][1].rollInfos={R("Ann","MAGE",3,40),R("Bob","WARRIOR",3,90,true)} history[7][1].winner=history[7][1].rollInfos[2] update(7,1)
+      assert(rows(c)=="" and c.item.number.text=="90" and c.item.roll.shown and not c.bar.shown,"an update expanded it")
+      c.item.scripts.OnClick(c.item,"LeftButton") assert(rows(c)=="Bob:greed:90 Ann:greed:40",rows(c)) ns.CloseAll()
+      SlashCmdList.ROLLCALL("options") click("New items start") history[8]={D(4,1,{R("Ann","MAGE",3)})} update(8,1)
+      c=cards()[1] assert(c.item.sign.text=="+" and rows(c)=="") c.item.scripts.OnClick(c.item,"LeftButton") assert(rows(c)=="Ann:greed:")
+      SlashCmdList.ROLLCALL("") assert(lines()[1].sign.text=="+","the list has its own")
+    """)
+
+@test
+def who_is_left_in_the_tooltip():
+    game().execute("""
+      history[7]={D(3,1,{R("Ann","MAGE",4),R("Bob","WARRIOR",4)})} update(7,1) local l=cards()[1].item
+      l.scripts.OnEnter(l) assert(#GameTooltip.lines==2)
+      history[7][1].rollInfos[1].state=3 update(7,1) assert(GameTooltip.owner==l and #GameTooltip.lines==1 and GameTooltip.lines[1]:find("Bob"),"it follows the rolls")
+      history[7][1].rollInfos[2].state=5 update(7,1) assert(GameTooltip.owner==nil,"nobody left")
+      SlashCmdList.ROLLCALL("") local h=lines()[1] h.hover.scripts.OnEnter(h.hover) assert(GameTooltip.link:find("item:3:")) h.hover.scripts.OnLeave(h.hover)
+      h.scripts.OnEnter(h) assert(GameTooltip.owner==nil)
+      local r={} for i=1,40 do r[i]=R("P"..i,"DRUID",4) end history[8]={D(4,1,r)} update(8,1) l=cards()[2].item l.scripts.OnEnter(l) assert(#GameTooltip.lines==1)
+    """)
+
+@test
+def big_raid_shows_everyone():
+    game().execute("""
+      local r={} for i=1,40 do r[i]=R(("P%02d"):format(i),"DRUID",i>30 and 5 or 3,i<=30 and i or nil,i==30) end
+      history[7]={D(4,1,r)} update(7,1) local text=rows(cards()[1])
+      assert(text:find("^P30:greed:30 P29") and text:find("P40:pass:$") and RollCallFrame.bar.shown)
+    """)
+
+@test
+def reload_keeps_old_rolls_quiet():
+    g = game("""history[7]={D(3,1,{R("Ann","MAGE",0,5,true)}),D(4,2,{R("Ann","MAGE",4)}),D(2,3,{R("Ann","MAGE",4)},{start=1})}""")
+    g.execute("""assert(#cards()==1 and cards()[1].item.name.text=="Epic")
+      cards()[1].item.scripts.OnClick(cards()[1].item,"RightButton") assert(#cards()==0)
+      SlashCmdList.ROLLCALL("") assert(#lines()==3 and lines()[1].name.text=="Epic", #lines())
+      SlashCmdList.ROLLCALL("") assert(not RollCallHistory.shown)""")
+
+@test
+def same_boss_again():
+    game().execute("""
+      history[7]={D(3,1,{R("Ann","MAGE",0,5,true)})} update(7,1) advance(20) assert(#cards()==0)
+      history[7]={D(3,1,{R("Ann","MAGE",4)})} update(7,1) assert(#cards()==1)
+    """)
+
+@test
+def roll_that_never_ends():
+    game().execute("""
+      history[7]={D(3,1,{R("Ann","MAGE",4)})} update(7,1) advance(80) assert(#cards()==1) advance(25) assert(#cards()==0)
+      history[8]={D(3,1,{R("Ann","MAGE",4)})} update(8,1) fire("LOOT_HISTORY_CLEAR_HISTORY") advance(12) assert(#cards()==0)
+    """)
+
+@test
+def secret_and_missing_values():
+    game().execute("""
+      local a=R("Ann","MAGE",3) a.roll=SECRET local b=R("x","MAGE",3) b.playerName=SECRET local c=R("Cy",nil,3)
+      history[7]={D(3,1,{a,b,c}),{itemHyperlink=SECRET,lootListKey=2}} update(7,1)
+      assert(rows(cards()[1])=="Ann:greed: Cy:greed:", rows(cards()[1])) update(SECRET,1)
+    """)
+
+@test
+def only_what_can_be_rolled_on():
+    game().execute("""
+      history[7]={D(4,1,{})} update(7,1) assert(RollCallFrame==nil)
+      SlashCmdList.ROLLCALL("") assert(#lines()==0)
+      history[7][1].rollInfos={R("Ann","MAGE",4)} update(7,1) assert(#cards()==1 and #lines()==1)
+    """)
+
+OPTIONS = """
+  function option(text) for _,f in ipairs(frames) do if f.option and f.option.text==text then return f end end error("no option "..text) end
+  function click(text) local c=option(text).control c.scripts.OnClick(c) end
+  function drop(enc,quality,rolls,o) history[enc]={D(quality,1,rolls or {R("Ann","MAGE",4)},o)} update(enc,1) return #cards() end
+"""
+
+@test
+def minimap_dice_and_options_window():
+    g = game(); g.execute(OPTIONS)
+    g.execute("""
+      local m=RollCallMinimapButton assert(m.shown and m.icon.tex:find("GroupLoot%-Dice"))
+      m.scripts.OnClick(m,"LeftButton") assert(RollCallOptions.shown) m.scripts.OnClick(m,"RightButton") assert(RollCallHistory.shown)
+      m.scripts.OnEnter(m) m.scripts.OnDragStart(m) m.scripts.OnUpdate(m) m.scripts.OnDragStop(m) assert(math.abs(ns.db.angle-90)<0.01)
+      -- every control works and lands in the settings
+      local n=0
+      for _,f in ipairs(frames) do if f.option then n=n+1 local o,c=f.option,f.control
+        if f.scripts.OnEnter then f.scripts.OnEnter(f) end
+        if o.kind=="toggle" then local v=ns.db[o.key] assert(type(v)=="boolean",o.key) c.scripts.OnClick(c) assert(ns.db[o.key]==not v) c.scripts.OnClick(c)
+        elseif o.kind=="slider" then c:SetValue(o.min) assert((o.get and o.get() or ns.db[o.key])==o.min,o.text) c:SetValue(o.max) c.scripts.OnMouseWheel(c,1)
+        elseif o.kind=="choice" then local v=ns.db[o.key] c.scripts.OnClick(c) assert(ns.db[o.key]~=v) c.scripts.OnClick(c) assert(ns.db[o.key]==v) end
+      end end assert(n>23,n)
+      click("All options") assert(ns.db.width==250 and ns.db.height==370 and ns.db.scale==1)
+      click("Dice at the minimap") assert(not m.shown)
+    """)
+
+@test
+def what_opens_a_window():
+    g = game(); g.execute(OPTIONS)
+    g.execute("""SlashCmdList.ROLLCALL("options")
+      click("Green items") assert(drop(1,2)==0) assert(drop(2,3)==1) ns.CloseAll()
+      click("In dungeons") place={true,"party"} assert(drop(3,3)==0) place={true,"raid"} assert(drop(4,3)==1) ns.CloseAll()
+      click("Show an item") assert(drop(5,3)==0) assert(drop(5,3,{R("Ann","MAGE",3,8,true)},{start=history[5][1].startTime})==1) ns.CloseAll() click("Show an item")
+      click("Remove it when I pass") local me=R("Rowan","ROGUE",4) me.isSelf=true assert(drop(6,3,{me})==1) me.state=5 update(6,1) assert(#cards()==0)
+      click("Open the roll window") assert(drop(8,4)==0) SlashCmdList.ROLLCALL("") assert(#lines()==6,#lines())
+    """)
+
+@test
+def how_windows_look_and_close():
+    g = game(); g.execute(OPTIONS)
+    g.execute("""SlashCmdList.ROLLCALL("options") click("People who passed") click("Class icons") click("Who is still choosing") click("Time bar") click("Stay until I close it")
+      drop(1,3,{R("Ann","MAGE",3,8,true),R("Bob","WARRIOR",5)}) local c=cards()[1] assert(rows(c)=="Ann:greed:8") assert(not c.rows[1].class.shown)
+      advance(200) assert(#cards()==1) click("Stay until I close it") advance(11) assert(#cards()==0)
+      drop(2,3) c=cards()[1] c.item.scripts.OnEnter(c.item) assert(not c.bar.shown and GameTooltip.owner~=c.item)
+    """)
+
+@test
+def sounds_and_chat():
+    g = game(); g.execute(OPTIONS)
+    g.execute("""SlashCmdList.ROLLCALL("options") click("When something drops") click("When I win an item") click("Write the winner in chat")
+      local me=R("Rowan","ROGUE",0,98,true) me.isSelf=true drop(1,3,{R("Ann","MAGE",4)}) assert(#sounds==1)
+      local n=#chat drop(1,3,{me},{start=history[1][1].startTime}) assert(#sounds==2 and #chat==n+1 and chat[#chat]:find("Rowan|r won .*Need 98"),chat[#chat]) update(1,1) assert(#chat==n+1)
+      drop(2,3,{},{allPassed=true}) assert(chat[#chat]:find("everyone passed"))
+    """)
+
+@test
+def broken_settings_are_repaired():
+    game("RollCallDB={scale='big',height=true,grow='up',x=5,y=5}").execute("assert(ns.db.scale==1 and ns.db.height==370 and ns.db.x==nil and ns.db.grow==nil)")
+
+@test
+def history_list():
+    game().execute("""
+      SlashCmdList.ROLLCALL("") assert(RollCallHistory.shown and #lines()==0)
+      history[7]={D(3,1,{R("Ann","MAGE",0,5,true),R("Bob","WARRIOR",3)})} update(7,1) local l=lines()[1]
+      assert(l and l.name.text=="Blue" and l.status.text:find("Ann") and l.number.text=="5" and l.sign.text=="+")
+      local function rollRows() local n=0 for _,f in ipairs(frames) do if f.edge and f.parent.rolls and f.shown then n=n+1 end end return n end
+      l.scripts.OnClick(l) assert(rollRows()==2 and l.sign.text=="-") l.scripts.OnClick(l) assert(rollRows()==0)
+      for i=2,30 do history[7][i]=D(2,i,{R("Ann","MAGE",4)}) end update(7,1) assert(#lines()==11 and RollCallHistory.thumb.shown, #lines())
+      assert(lines()[1].name.text=="Green") for i=1,99 do RollCallHistory.scripts.OnMouseWheel(RollCallHistory,-1) end
+      assert(#lines()==11 and lines()[11].name.text=="Blue")
+    """)
+
+@test
+def rolling_in_the_window():
+    game().execute("""
+      assert(route==false,"the game's popups are off") start(5,3,{noNeed=true}) local w=RollCallFrame local c=cards()[1]
+      assert(#popups==0 and c.choose.shown and w.count.text=="1 to choose" and c.time.text=="1:00" and c.item.name.text=="Blue")
+      press(c,"greed") assert(#rolled==0,"a button that just appeared took a click") advance(0.5)
+      press(c,"need") assert(#rolled==0,"need is not allowed") c.buttons[1].scripts.OnEnter() assert(GameTooltip.lines[1]:find("class may not"))
+      -- the history comes later, for the same roll
+      history[7]={D(3,1,{R("Rowan","ROGUE",4),R("Ann","MAGE",3)})} update(7,1) assert(#cards()==1 and c.choose.shown and rows(c)=="Ann:greed:")
+      c.item.scripts.OnClick(c.item,"RightButton") w.close.scripts.OnClick() assert(#cards()==1 and w.shown,"closed before choosing")
+      c.item.scripts.OnClick(c.item,"LeftButton") assert(rows(c)=="" and c.choose.shown,"small items can be rolled on") c.item.scripts.OnClick(c.item,"LeftButton") advance(0.5)
+      press(c,"greed") assert(rolled[1]=="5:2" and not c.choose.shown and #cards()==1 and w.count.text=="1 item")
+      history[7][1].rollInfos={R("Rowan","ROGUE",3,80,true),R("Ann","MAGE",3,20)} history[7][1].winner=history[7][1].rollInfos[1] update(7,1)
+      assert(c.item.number.text=="80") advance(11) assert(#cards()==0)
+      -- an item that binds: the game asks first, so the buttons stay until that is answered
+      start(6,4,{bop=true}) advance(0.5) c=cards()[1] press(c,"need") assert(rolled[2]=="6:1" and c.choose.shown) stop(6) assert(not c.choose.shown)
+      advance(3.2) assert(c.entry.rec.lost) advance(11) assert(#cards()==0)
+      -- history first, then the roll; and running out of time
+      history[8]={D(3,1,{R("Rowan","ROGUE",4)},{duration=20})} update(8,1) start(7,3,{length=20}) assert(#cards()==1 and cards()[1].choose.shown) advance(20.5) assert(not cards()[1].choose.shown)
+    """)
+
+@test
+def rolls_show_whatever_the_options_say():
+    game().execute("""
+      ns.db.quality2=false ns.db.inWorld=false ns.db.when="end" start(5,2) start(6,1) assert(#cards()==2,"an item to roll on was hidden") advance(0.5)
+      history[7]={D(2,1,{R("Rowan","ROGUE",4)}),D(1,2,{R("Rowan","ROGUE",4)})} update(7,1) assert(#cards()==2)
+      press(cards()[1],"pass") assert(rolled[1]=="5:0" and #cards()==1) advance(0.5) press(cards()[1],"pass") assert(#cards()==0)
+      -- two copies of one item are two rolls
+      ns.db.quality3=true ns.db.inWorld=true ns.db.when="drop" start(8,3) start(9,3) history[8]={D(3,1,{R("Ann","MAGE",4)}),D(3,2,{R("Bob","MAGE",4)})} update(8,1) assert(#cards()==2) advance(0.5)
+      press(cards()[2],"need") assert(rolled[3]=="9:1" and cards()[1].choose.shown and not cards()[2].choose.shown)
+      -- test mode stays out of the way of a real roll
+      SlashCmdList.ROLLCALL("test") assert(not ns.testing) fire("CANCEL_ALL_LOOT_ROLLS") assert(not cards()[1].choose.shown)
+      -- if our part breaks, the game's popup opens
+      GetLootRollItemLink=function() error("broken") end start(10,3) assert(popups[1]==10 and lastError)
+      GetLootRollItemLink=function() end start(11,3) assert(popups[2]==11)
+    """)
+    g = game("RollCallDB={rollHere=false}")
+    g.execute('assert(route) start(5,3) assert(#popups==1 and not (RollCallFrame and RollCallFrame.shown)) ns.db.rollHere=true ns.Apply() assert(not route) start(6,3) assert(#popups==1 and #cards()==1)')
+    g = game('active={[5]={item=3,ends=130}} history[7]={D(3,1,{R("Rowan","ROGUE",4)},{start=70})}')
+    g.execute('assert(#cards()==1 and cards()[1].choose.shown and cards()[1].time.text=="0:30",cards()[1].time.text)')
+
+SMOOTH = """
+      function step(n) for _=1,n or 1 do clock=clock+0.016 for _,w in ipairs{RollCallFrame,RollCallHistory} do if w and w.shown then w.scripts.OnUpdate(w,0.016) end end end end
+      function top(p) return -p.points[1][3] end
+      -- in order, right under each other, and never larger than they should be
+      function neat() local t={} for _,f in ipairs(frames) do if f.rows and f.shown then t[#t+1]=f end end
+        table.sort(t,function(a,b) return top(a)<top(b) end) local y=8
+        for _,p in ipairs(t) do assert(math.abs(top(p)-y)<0.01,"a gap or an overlap") y=y+p.tall assert(p.alpha>=0 and p.alpha<=1) end return #t end
+"""
+
+@test
+def smooth_items():
+    g = game(animate=True); g.execute(SMOOTH)
+    g.execute("""
+      start(1,3) local w=RollCallFrame local a=cards()[1] assert(w.alpha==0 and a.h==a.full,"a new window only fades in")
+      step(2) assert(w.alpha>0 and w.alpha<1) step(40) assert(w.alpha==1)
+      -- a second item opens up under the first, a little at a time
+      start(2,4) local b=cards()[2] local last=b.tall assert(last==0 and b.alpha==0)
+      local steps=0 while b.tall<b.full do step() assert(b.tall>last and b.tall-last<b.full*0.35,"it jumped") last=b.tall steps=steps+1 neat() end
+      assert(steps>8 and steps<40,steps) step(5) assert(b.alpha==1)
+      -- the first one gets small: it closes over its names, and the second slides up after it
+      history[1]={D(3,1,{R("Ann","MAGE",3),R("Bob","MAGE",4)})} history[2]={D(4,1,{R("Ann","MAGE",4)})} update(1,1) update(2,1) step(60)
+      local y=top(b) assert(rows(a)=="Ann:greed:") a.item.scripts.OnClick(a.item,"LeftButton") assert(top(b)==y and rows(a)=="Ann:greed:")
+      step(3) assert(top(b)<y and top(b)>y-20) neat() step(60) assert(math.abs(top(b)-(y-24))<0.01 and rows(a)=="")
+      a.item.scripts.OnClick(a.item,"LeftButton") assert(rows(a)=="Ann:greed:") step(60) assert(math.abs(top(b)-y)<0.01)
+      -- buttons that just moved take no click, and once settled they do
+      a.item.scripts.OnClick(a.item,"LeftButton") step(4) press(b,"pass") assert(#rolled==0) a.item.scripts.OnClick(a.item,"LeftButton") advance(0.4) press(b,"pass") assert(rolled[1]=="2:0")
+      -- a taken-off item closes; the other one takes its place, and its frame is used again
+      press(a,"pass") a.item.scripts.OnClick(a.item,"RightButton") assert(#cards()==1,#cards()) assert(neat()==2,"gone at once") step(3) assert(neat()==2 and a.alpha<1,"no fade") step(60) assert(neat()==1,neat()) assert(top(b)==8,top(b))
+      local n=#frames start(3,3) step(60) assert(#cards()==2 and cards()[2]==a and a.alpha==1 and a.h==a.full)
+      for _,f in ipairs(frames) do if f.who then assert(f.parent~=a,"names of the old item") end end
+    """)
+
+@test
+def smooth_rows_scroll_and_close():
+    g = game(animate=True); g.execute(SMOOTH)
+    g.execute("""
+      history[7]={D(3,1,{R("Ann","MAGE",3),R("Bob","WARRIOR",3),R("Cid","PRIEST",4)})} update(7,1) step(60) local w,c=RollCallFrame,cards()[1]
+      local bob for _,r in ipairs(c.rows) do if r.name.text=="Bob" then bob=r end end local y=bob.at
+      history[7][1].rollInfos={R("Ann","MAGE",3,5),R("Bob","WARRIOR",3,90,true),R("Cid","PRIEST",5)} history[7][1].winner=history[7][1].rollInfos[2] fire("LOOT_HISTORY_UPDATE_DROP",7,1) clock=clock+0.2
+      for _,t in ipairs(timers) do t.f() end timers={}
+      assert(c.rows[1]==bob and bob.at==y and rows(c)=="Bob:need:90 Ann:greed:5 Cid:pass:" or rows(c):find("^Bob"),rows(c)) step(2) assert(bob.at<y and bob.at>bob.to) step(60) assert(bob.at==bob.to)
+      -- scrolling glides, the bar follows, and dragging the bar goes there at once
+      for i=2,12 do history[7][i]=D(3,i,{R("Ann","MAGE",4)}) end update(7,1) step(80)
+      w.scripts.OnMouseWheel(w,-1) assert(w.view.scroll==0) step(2) assert(w.view.scroll>5 and w.view.scroll<35 and w.scrolled==40,"the bar stopped it") step(60) assert(w.view.scroll==40 and w.bar.value==40)
+      w.bar:SetValue(100) assert(w.view.scroll==100) step(5) assert(w.view.scroll==100)
+      -- closing fades the window as it is, and new loot brings it back
+      w.close.scripts.OnClick() step(2) assert(w.shown and w.alpha<1 and #cards()==0) start(9,4) step(80) assert(w.shown and w.alpha==1 and #cards()==1 and neat()==1 and w.view.scroll==0)
+      advance(0.5) press(cards()[1],"pass") w.close.scripts.OnClick() step(80) assert(not w.shown and neat()==0)
+    """)
+
+@test
+def smooth_list():
+    g = game(animate=True); g.execute(SMOOTH)
+    g.execute("""
+      history[7]={} for i=1,20 do history[7][i]=D(3,i,{R("Ann","MAGE",3),R("Bob","MAGE",3)}) end update(7,1)
+      SlashCmdList.ROLLCALL("") local h=RollCallHistory assert(h.shown and h.alpha==0) step(60) assert(h.alpha==1) local n=#lines()
+      local a,b=lines()[1],lines()[2] local y=b.parent.at a.scripts.OnClick(a,"LeftButton") assert(b.parent.at==y) step(2) assert(b.parent.at>y and b.parent.at<y+44) step(60) assert(b.parent.at==y+44 and #a.parent.rolls==2)
+      a.scripts.OnClick(a,"LeftButton") step(2) assert(a.parent.rolls[1].shown) step(60) assert(b.parent.at==y and not a.parent.rolls[1].shown)
+      h.scripts.OnMouseWheel(h,-1) step(2) assert(a.parent.at<0 and a.parent.at>-50) step(80) assert(#lines()<=n+1)
+      local made=#frames for i=1,40 do h.scripts.OnMouseWheel(h,i>20 and 1 or -1) step(3) end assert(#frames-made<80,#frames-made) step(90) assert(lines()[1].parent.at==0)
+      -- new loot slides in at the top
+      history[8]={D(4,1,{R("Ann","MAGE",3)})} update(8,1) step(60) assert(lines()[1].name.text=="Epic")
+      SlashCmdList.ROLLCALL("") assert(h.shown) step(60) assert(not h.shown) SlashCmdList.ROLLCALL("") step(60) assert(h.shown and h.alpha==1)
+      SlashCmdList.ROLLCALL("") step(1) SlashCmdList.ROLLCALL("") step(60) assert(h.shown and h.alpha==1)
+      h:Hide() SlashCmdList.ROLLCALL("") step(60) assert(h.shown and h.alpha==1,"after Escape")
+    """)
+
+@test
+def smooth_test_mode_for_a_while():
+    g = game(animate=True); g.execute(SMOOTH)
+    g.execute("""
+      SlashCmdList.ROLLCALL("test") SlashCmdList.ROLLCALL("") math.randomseed(4)
+      for i=1,900 do advance(0.4) step(math.random(6)) neat()
+        local c=cards() if #c>0 then local p=c[math.random(#c)] local r=math.random(12)
+          if r==1 then p.item.scripts.OnClick(p.item,"LeftButton") elseif r==2 then p.item.scripts.OnClick(p.item,"RightButton") elseif r<6 then press(p,({"need","greed","pass"})[r-2]) end end
+        local l=lines() if #l>0 and i%7==0 then local x=l[math.random(#l)] x.scripts.OnClick(x,"LeftButton") end end
+      RollCallFrame.over=true advance(1) step(60) for _,p in ipairs(cards()) do assert(p.tall==p.full and p.alpha==1) end
+      assert(#frames<700,#frames) SlashCmdList.ROLLCALL("test") step(80) assert(not RollCallFrame.shown and neat()==0)
+    """)
+
+@test
+def test_mode_ends_when_real_loot_comes():
+    game().execute("""
+      SlashCmdList.ROLLCALL("test") SlashCmdList.ROLLCALL("") assert(#lines()==3 and lines()[1].status.text:find("%(test%)"))
+      history[7]={D(3,1,{R("Ann","MAGE",4)})} update(7,1) assert(#lines()==1 and lines()[1].name.text=="Blue")
+      assert(not ns.testing and #cards()==1 and cards()[1].item.name.text=="Blue" and RollCallFrame.title.text=="RollCall") advance(30) assert(#cards()==1)
+      SlashCmdList.ROLLCALL("test") assert(not ns.testing and #cards()==1 and chat[#chat]:find("real loot"),"test mode hid a real roll")
+    """)
+
+@test
+def test_mode_keeps_going():
+    g = game(); g.execute(OPTIONS)
+    g.execute("""
+      ns.db.enabled=false ns.db.locked=true ns.db.chat=true SlashCmdList.ROLLCALL("options") RollCallOptions.try.scripts.OnClick()
+      local w=RollCallFrame assert(ns.testing and w.title.text:find("Test mode") and RollCallOptions.try.label.text=="Stop test mode")
+      w.scripts.OnDragStart() assert(w.moving,"locked in test mode") w.scripts.OnDragStop() assert(ns.db.x==500)
+      local seen={} for i=1,1200 do advance(1) assert(w.shown and #cards()<=5) for _,c in ipairs(cards()) do seen[c.item.name.text]=true
+        local rec=c.entry.rec local info=rec.info if info.done then local win=0 for _,x in ipairs(info.rolls) do if x.winner then win=win+1 end end
+          assert(#info.rolls==5 and win==(info.allPassed and 0 or 1) and info.rolls[1].winner==not info.allPassed) end end end
+      local n=0 for _ in pairs(seen) do n=n+1 end assert(n==14,n) assert(#ns.recent<=10,#ns.recent)
+      for q=2,5 do ns.db["quality"..q]=false end advance(60) assert(w.shown and #cards()==0 and w.empty.shown)
+      for q=2,5 do ns.db["quality"..q]=true end w.over=true advance(120) assert(#cards()==5) w.over=false
+      w.close.scripts.OnClick() assert(not ns.testing and not w.shown and #ns.recent==0) advance(60) assert(not w.shown and #ns.recent==0)
+      w.moving=nil w.scripts.OnDragStart() assert(not w.moving)
+      SlashCmdList.ROLLCALL("test") SlashCmdList.ROLLCALL("test") SlashCmdList.ROLLCALL("test") advance(5) assert(#cards()==3,"old timers ran")
+    """)
+
+@test
+def first_rolls_and_commands():
+    game().execute("""
+      SlashCmdList.ROLLCALL("test") advance(1) assert(#cards()==3) press(cards()[1],"greed") advance(14)
+      assert(rows(cards()[1])=="Brannoc:greed:88 Oakheart:greed:63 Rowan:greed:47 Tarquin:greed:12 Sylwen:pass:", rows(cards()[1]))
+      SlashCmdList.ROLLCALL("test") assert(not RollCallFrame.shown) RollCall_OnAddonCompartmentClick("RollCall","RightButton") assert(RollCallHistory.shown)
+      SlashCmdList.ROLLCALL("test") assert(#cards()==3)
+      RollCallFrame.scripts.OnDragStop() assert(ns.db.x==500)
+      SlashCmdList.ROLLCALL("size 200") assert(ns.db.scale==2 and ns.db.x==250) 
+      SlashCmdList.ROLLCALL("time 3") assert(ns.db.linger==3) SlashCmdList.ROLLCALL("reset") assert(ns.db.x==nil and ns.db.scale==1)
+      local n=#chat SlashCmdList.ROLLCALL("what") assert(#chat>n+3)
+    """)
+
+for name, fn in TESTS.items():
+    fn()
+    print("ok  ", name)
+print(f"All {len(TESTS)} tests passed.")
