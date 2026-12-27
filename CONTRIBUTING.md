@@ -31,4 +31,9 @@ python -I tests/test_lootboard.py
 | `Commands.lua` | Slash commands and the test mode |
 
 ## Releases
-A tag like `v0.11.0` or `v0.12.0-beta.1` makes a GitHub release with the zip. First set the same version in `LootBoard.toc` and fill in its section in `CHANGELOG.md`; the release stops otherwise. Nothing is uploaded to CurseForge.
+A tag like `v1.0.0` or `v1.0.0-beta.1` makes a GitHub release with the zip and, with the `CF_API_TOKEN` secret set, uploads the same zip to CurseForge (project 1907614), where moderators review each file. First set the same version in `LootBoard.toc` and fill in its section in `CHANGELOG.md`. The release stops if either is missing, if the tag has another format, or if no addon file changed since the last tag.
+
+- A small change or fix goes out as a beta, after it has been tried in game. Number betas for the next release: `v1.1.0-beta.1`, `v1.1.0-beta.2`, then `v1.1.0`.
+- When enough has built up and is tested, a full release includes it all, with the beta sections merged into one changelog section.
+- If nothing changed since the last beta, don't tag the full version. Change the beta file's type to Release on CurseForge and untick pre-release on GitHub.
+- If the current full version is broken for people, release the fix as a full version instead of a beta.

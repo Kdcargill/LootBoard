@@ -14,3 +14,7 @@ ignore:
   - .gitattributes
   - CONTRIBUTING.md
   - CLAUDE.md
+
+# CurseForge links this on the project page as an optional addon.
+optional-dependencies:
+  - ellesmereui
