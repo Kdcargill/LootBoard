@@ -4,22 +4,16 @@ All notable changes to LootBoard. The format follows [Keep a Changelog](https://
 
 ## [Unreleased]
 
-## [0.14.0-beta.3] - 2026-12-27
+## [0.14.0] - 2026-12-27
 
-### Changed
-- When you choose Need or Greed for an item that binds, the game's question comes in a small box right above the LootBoard window instead of the middle of the screen. Without room above, it comes under the window. In test mode an epic asks too, so you can see it.
-
-## [0.14.0-beta.2] - 2026-12-26
-
-### Changed
-- Items you still have to choose for stand at the top of the roll window. Once you pick Need, Greed or Pass, the item goes to the bottom. A new drop goes above the items you already chose for.
-
-## [0.14.0-beta.1] - 2026-12-26
+The same addon files as 0.14.0-beta.3, so the game shows that version.
 
 ### Added
 - Expand all (+) and Collapse all (-) buttons next to the close button, in the roll window and in the list of rolls.
 
 ### Changed
+- When you choose Need or Greed for an item that binds, the game's question comes in a small box right above the LootBoard window instead of the middle of the screen. Without room above, it comes under the window. In test mode an epic asks too, so you can see it.
+- Items you still have to choose for stand at the top of the roll window. Once you pick Need, Greed or Pass, the item goes to the bottom. A new drop goes above the items you already chose for.
 - In test mode the roll window's title says only "Test mode", to make room for the buttons. A window narrower than 230 leaves out the number of items.
 
 ## [0.13.0] - 2026-12-26
