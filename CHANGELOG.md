@@ -4,9 +4,9 @@ All notable changes to LootBoard. The format follows [Keep a Changelog](https://
 
 ## [Unreleased]
 
-## [0.13.0-beta.1] - 2026-12-26
+## [0.13.0] - 2026-12-26
 
-The first version on CurseForge, as a beta. LootBoard takes the place of the game's own roll windows. To get those back, switch off **Roll in this window** in the options and type `/reload`.
+The first full version, and the first on CurseForge. The same addon files as 0.13.0-beta.1. LootBoard takes the place of the game's own roll windows. To get those back, switch off **Roll in this window** in the options and type `/reload`.
 
 ### Changed
 - The addon is called LootBoard now, because CurseForge already has an addon named Roll Call. The command is `/lootboard`.
