@@ -66,7 +66,8 @@ local function NewPart()
     item:SetPoint("TOPRIGHT", -PAD, 0)
     part.item = item
     part.time = Style.Text(item, 11)
-    part.time:SetPoint("BOTTOMRIGHT", -7, 4)
+    part.time:SetPoint("RIGHT", -7, 0)
+    item.time = part.time
 
     -- Time left to roll, under the item: in the item's color, with a bright end.
     part.bar = CreateFrame("StatusBar", nil, part)
@@ -99,19 +100,15 @@ end
 
 local function Over(rec) return rec.info.done or rec.lost or false end
 
--- What happened to a drop, in a few words.
+-- How a roll without a winner stands, in a word or two.
 function ns.StatusText(rec)
     local info = rec.info
-    if info.allPassed then return "Everyone passed" end
-    if info.done then
-        local first = info.rolls[1]
-        if first and first.winner then return Style.Colored(first) .. " won" end
-        return "Roll finished"
-    end
-    if rec.lost then return "Roll ended" end
+    if info.allPassed then return "All passed" end
+    if info.done then return "Finished" end
+    if rec.lost then return "Ended" end
     local total = #info.rolls + #info.waiting
     if total == 0 then return "Rolling" end
-    return ("%d of %d chose"):format(#info.rolls, total)
+    return ("%d of %d"):format(#info.rolls, total)
 end
 
 local function UpdateBar(part, k)
@@ -182,7 +179,7 @@ local function Fill(part, entry, index)
         part.rows = Style.MatchRows(part.rows, rolls, part)
         for i, roll in ipairs(rolls) do
             local row = part.rows[i]
-            Style.FillRollRow(row, roll, rec.quality, i)
+            Style.FillRollRow(row, roll, rec.quality, i, db.width - left - PAD)
             row.to = height
             row:Show()
             height = height + ROW

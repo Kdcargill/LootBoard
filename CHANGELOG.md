@@ -4,9 +4,15 @@ All notable changes to RollCall. The format follows [Keep a Changelog](https://k
 
 ## [Unreleased]
 
+## [0.12.0] - 2026-12-26
+
+### Changed
+- The winner has a check mark behind their name, instead of a line under the item's name.
+- Items take up less room: each one is a single line now. A small item shows the winner's name at its right end.
+
 ## [0.11.0] - 2026-12-26
 
-The first version on GitHub. Not released yet: it still has to be tried in the game.
+The first version on GitHub.
 
 ### Added
 - One window with every item your group rolls on: the time left, and everyone's roll with their class, their choice and their number.

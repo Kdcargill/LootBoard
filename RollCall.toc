@@ -2,7 +2,7 @@
 ## Title: RollCall
 ## Notes: Shows the items your group rolls on in one small window, with everyone who rolled, how they rolled and what they got. Type /rollcall.
 ## Author: Kdcargill
-## Version: 0.11.0
+## Version: 0.12.0
 ## X-Website: https://github.com/Kdcargill/RollCall
 ## X-License: All Rights Reserved
 ## Category: Loot

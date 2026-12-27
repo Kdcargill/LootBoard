@@ -12,6 +12,7 @@ do local mt = getmetatable(UIParent).__index
   mt.SetJustifyH=function(s,j) s.justify=j end
   mt.CreateTexture=function(s,_,layer,_,sub) local t=setmetatable({scripts={},events={},points={},shown=true,parent=s,isTex=true,layer=layer or "ARTWORK",sub=sub or 0},{__index=mt}) s.kids=s.kids or {} s.kids[#s.kids+1]=t return t end
   mt.CreateFontString=function(s) local t=setmetatable({scripts={},events={},points={},shown=true,parent=s,isText=true},{__index=mt}) s.kids=s.kids or {} s.kids[#s.kids+1]=t return t end
+  mt.GetStringWidth=function(s) return #(s.text or "")*6.4*(s.size or 12)/12 end
   mt.SetFont=function(s,p,size) s.font=p s.size=size end
   mt.SetTextColor=function(s,r,g,b,a) s.color={r,g,b,a or 1} end
 end
@@ -50,6 +51,7 @@ css = lambda c: "rgba(%d,%d,%d,%s)" % (c[1] * 255, c[2] * 255, c[3] * 255, c[4] 
 def tex(f):
     if isinstance(f.tex, str):
         t = f.tex
+        if "checkmark" in t: return "url(\"data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 12 12'%3E%3Cpath d='M1.5 6.5l3 3 6-7' fill='none' stroke='%2333d633' stroke-width='2.2'/%3E%3C/svg%3E\")".replace('"', "&quot;")
         if t.startswith("classicon-"): return f"url(https://wow.zamimg.com/images/wow/icons/medium/class_{t[10:]}.jpg) center/112%"
         if "GroupLoot-Dice" in t: t = "lootroll-icon-need"
         if t.startswith("lootroll-icon-"): return {"need": "url(rolls.png) -365px -35px", "greed": "url(rolls.png) -400px -35px", "pass": "url(rolls.png) -503px -37px"}[t[14:]]
@@ -90,7 +92,7 @@ def draw(f, parent, out):
 out_dir = pathlib.Path(sys.argv[1])
 lua = ns["game"](RECORD)
 g = lua.globals()
-lua.execute('ns.db.linger=100 SlashCmdList.ROLLCALL("test") advance(1) press(cards()[1],"greed") advance(8) local c=cards()[1] c.item.scripts.OnClick(c.item,"LeftButton")')
+lua.execute('ns.db.linger=100 SlashCmdList.ROLLCALL("test") advance(1) press(cards()[1],"greed") advance(15)')
 parts = []
 w = lua.eval("RollCallFrame"); out = []
 lua.execute("""local b=RollCallFrame.bar local most=RollCallFrame.items.h-RollCallFrame.view.h

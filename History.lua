@@ -90,13 +90,14 @@ end
 local function Fill(block, item)
     local rec = item.rec
     Style.FillItemLine(block.line, rec, item.index, rec.expanded)
+    if rec.info.fake then block.line.name:SetText(block.line.name:GetText() .. " |cff999999(test)|r") end
     -- made small: the names stay until the item has closed over them
     if not rec.expanded and heights[rec] > item.full then return end
     local rolls = rec.expanded and ns.ShownRolls(rec) or {}
     block.rolls = Style.MatchRows(block.rolls, rolls, block)
     for i, roll in ipairs(rolls) do
         local row = block.rolls[i]
-        Style.FillRollRow(row, roll, rec.quality, i)
+        Style.FillRollRow(row, roll, rec.quality, i, WIDTH - 2 * PAD - Style.INDENT)
         row.to = LINE + (i - 1) * ROW
         row:Show()
     end

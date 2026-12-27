@@ -187,6 +187,18 @@ function Style.MoveRows(rows, k, left, right)
     return moving
 end
 
+-- The mark of a winner.
+function Style.Check(parent, size)
+    local tex = parent:CreateTexture(nil, "OVERLAY")
+    tex:SetSize(size, size)
+    if C_Texture and C_Texture.GetAtlasInfo and C_Texture.GetAtlasInfo("common-icon-checkmark") then
+        tex:SetAtlas("common-icon-checkmark")
+    else
+        tex:SetTexture("Interface\\RaidFrame\\ReadyCheck-Ready")
+    end
+    return tex
+end
+
 function Style.NewRollRow(parent)
     local row = CreateFrame("Frame", nil, parent)
     row:SetHeight(Style.ROW)
@@ -208,10 +220,12 @@ function Style.NewRollRow(parent)
     row.roll:SetSize(15, 15)
     row.roll:SetPoint("RIGHT", -38, 0)
     row.name = Style.Text(row, 12)
+    row.check = Style.Check(row, 12)
     return row
 end
 
-function Style.FillRollRow(row, entry, quality, index)
+-- width: how wide the row is, to keep the winner's check mark right behind the name.
+function Style.FillRollRow(row, entry, quality, index, width)
     local r, g, b = Style.Accent()
     Style.Shade(row.bg, quality, index, entry.winner)
     row.edge:SetColorTexture(r, g, b, 1)
@@ -219,10 +233,16 @@ function Style.FillRollRow(row, entry, quality, index)
     SetClassIcon(row.class, entry.class)
     row.class:SetShown(ns.db.showClassIcons)
     row.name:ClearAllPoints()
-    row.name:SetPoint("LEFT", ns.db.showClassIcons and 28 or 8, 0)
-    row.name:SetPoint("RIGHT", -58, 0)
-    Style.SetRollIcon(row.roll, entry.kind)
+    local left = ns.db.showClassIcons and 28 or 8
+    row.name:SetPoint("LEFT", left, 0)
     row.name:SetText(entry.name)
+    Style.SetRollIcon(row.roll, entry.kind)
+    local check = entry.winner and 16 or 0
+    local wide = math.min(math.ceil(row.name:GetStringWidth()), width - left - 58 - check)
+    row.name:SetPoint("RIGHT", -58 - check, 0) -- after measuring, which needs the full width
+    row.check:SetShown(entry.winner or false)
+    row.check:ClearAllPoints()
+    row.check:SetPoint("LEFT", left + wide + 4, 0)
     row.name:SetTextColor(Style.ClassColor(entry.class))
     row.number:SetText(entry.roll and tostring(entry.roll) or "")
     if entry.winner then row.number:SetTextColor(r, g, b) else row.number:SetTextColor(1, 1, 1) end
@@ -361,7 +381,7 @@ local function ShowWaiting(line)
 end
 
 -- An item in a list: + or -, icon, name, who won with what. Click it for everyone's roll.
-Style.LINE, Style.INDENT = 36, 22
+Style.LINE, Style.INDENT = 24, 22
 -- Dragging it moves the window it is in.
 function Style.NewItemLine(parent, window, onMoved, onClick)
     local line = CreateFrame("Button", nil, parent)
@@ -374,22 +394,14 @@ function Style.NewItemLine(parent, window, onMoved, onClick)
     line.sign = Style.Text(line, 14)
     line.sign:SetPoint("LEFT", 7, 0)
     line.sign:SetWidth(12)
-    line.icon = Style.ItemIcon(line, 28)
+    line.icon = Style.ItemIcon(line, 20)
     line.icon:SetPoint("LEFT", 22, 0)
     line.name = Style.Text(line, 12)
-    line.name:SetPoint("TOPLEFT", 58, -4)
-    line.name:SetPoint("TOPRIGHT", -8, -4)
+    -- at the right end: how the roll stands
+    line.check = Style.Check(line, 12)
+    line.check:SetPoint("RIGHT", -7, 0)
     line.status = Style.Text(line, 11)
-    line.status:SetPoint("BOTTOMLEFT", 58, 4)
-    line.status:SetPoint("BOTTOMRIGHT", -58, 4)
-    line.status:SetTextColor(1, 1, 1, Style.DIM)
-    line.number = Style.Text(line, 12)
-    line.number:SetPoint("BOTTOMRIGHT", -7, 4)
-    line.number:SetWidth(26)
-    line.number:SetJustifyH("RIGHT")
-    line.roll = line:CreateTexture(nil, "ARTWORK")
-    line.roll:SetSize(14, 14)
-    line.roll:SetPoint("BOTTOMRIGHT", -38, 3)
+    line.status:SetJustifyH("RIGHT")
     local function click(_, mouse) -- shift-click links it in chat, ctrl-click tries it on
         if IsModifiedClick() then HandleModifiedItemClick(line.rec.info.link) else onClick(line, mouse) end
     end
@@ -415,11 +427,25 @@ function Style.FillItemLine(line, rec, index, expanded)
     line.sign:SetText(expanded and "-" or "+")
     line.sign:SetTextColor(Style.Accent())
     Style.FillItem(rec, line.icon, line.name)
-    local best = rec.info.done and rec.info.rolls[1]
-    local won = best and best.winner
-    local text = won and Style.Colored(best) or ns.StatusText(rec)
-    line.status:SetText(rec.info.fake and text .. "  (test)" or text)
-    line.roll:SetShown(won or false)
-    if won then Style.SetRollIcon(line.roll, best.kind) end
-    line.number:SetText(won and best.roll and tostring(best.roll) or "")
+    -- The winner has a check mark in the names. Only a small item, without its names, says who won.
+    local info = rec.info
+    local best = info.done and info.rolls[1]
+    local won = best and best.winner or false
+    local text, right = "", 7
+    if won then
+        if not expanded then text, right = best.name, 22 end
+    elseif info.done or rec.lost or not line.time then
+        text = ns.StatusText(rec)
+    else
+        right = 36 -- the time left stands here
+    end
+    line.check:SetShown(won and not expanded)
+    line.status:SetText(text)
+    if won then line.status:SetTextColor(Style.ClassColor(best.class)) else line.status:SetTextColor(1, 1, 1, Style.DIM) end
+    line.status:ClearAllPoints()
+    line.status:SetPoint("RIGHT", -right, 0)
+    if text ~= "" then right = right + math.ceil(line.status:GetStringWidth()) + 6 end
+    line.name:ClearAllPoints()
+    line.name:SetPoint("LEFT", 48, 0)
+    line.name:SetPoint("RIGHT", -right, 0)
 end
