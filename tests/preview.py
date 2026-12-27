@@ -1,10 +1,10 @@
-"""Draws RollCall's windows as a web page, from the real addon code: python -I tests/preview.py out_folder
+"""Draws LootBoard's windows as a web page, from the real addon code: python -I tests/preview.py out_folder
 Text widths and some game art are stand-ins, so it is a preview, not a screenshot."""
 import pathlib, re, sys, html
 here = pathlib.Path(__file__).parent
-src = (here / "test_rollcall.py").read_text(encoding="utf-8").split("for name, fn in TESTS.items()")[0]
-ns = {"__file__": str(here / "test_rollcall.py")}
-exec(compile(src, "test_rollcall.py", "exec"), ns)
+src = (here / "test_lootboard.py").read_text(encoding="utf-8").split("for name, fn in TESTS.items()")[0]
+ns = {"__file__": str(here / "test_lootboard.py")}
+exec(compile(src, "test_lootboard.py", "exec"), ns)
 RECORD = r"""
 -- keep what the tests don't need: texture layers, corners, colors
 do local mt = getmetatable(UIParent).__index
@@ -92,23 +92,23 @@ def draw(f, parent, out):
 out_dir = pathlib.Path(sys.argv[1])
 lua = ns["game"](RECORD)
 g = lua.globals()
-lua.execute('ns.db.linger=100 SlashCmdList.ROLLCALL("test") advance(1) press(cards()[1],"greed") advance(15)')
+lua.execute('ns.db.linger=100 SlashCmdList.LOOTBOARD("test") advance(1) press(cards()[1],"greed") advance(15)')
 parts = []
-w = lua.eval("RollCallFrame"); out = []
-lua.execute("""local b=RollCallFrame.bar local most=RollCallFrame.items.h-RollCallFrame.view.h
-b.thumb.points={{"TOPLEFT",0,-(RollCallFrame.h-28-7-b.thumb.h)*b.value/most}} b.thumb.bgcolor={1,1,1,.35}""")
+w = lua.eval("LootBoardFrame"); out = []
+lua.execute("""local b=LootBoardFrame.bar local most=LootBoardFrame.items.h-LootBoardFrame.view.h
+b.thumb.points={{"TOPLEFT",0,-(LootBoardFrame.h-28-7-b.thumb.h)*b.value/most}} b.thumb.bgcolor={1,1,1,.35}""")
 w.points = lua.table_from([lua.table_from(["TOPLEFT", 0, 0])])
 draw(w, (20, 44, 250, 60), out); parts.append(out[0][1]); y = 50 + w.h
-lua.execute('press(cards()[2],"need") press(cards()[3],"greed") advance(20) SlashCmdList.ROLLCALL("") local l for _,x in ipairs(lines()) do if x.name.text:find("Lionheart") then l=x end end l.scripts.OnClick(l)')
-h = lua.eval("RollCallHistory"); out = []
+lua.execute('press(cards()[2],"need") press(cards()[3],"greed") advance(20) SlashCmdList.LOOTBOARD("") local l for _,x in ipairs(lines()) do if x.name.text:find("Lionheart") then l=x end end l.scripts.OnClick(l)')
+h = lua.eval("LootBoardHistory"); out = []
 h.points = lua.table_from([lua.table_from(["TOPLEFT", 0, 0])])
 draw(h, (300, 44, 290, 60), out); parts.append(out[0][1])
-lua.execute('ns.db.linger=10 ns.db.animate=true SlashCmdList.ROLLCALL("options")')
+lua.execute('ns.db.linger=10 ns.db.animate=true SlashCmdList.LOOTBOARD("options")')
 def options(page):
-    lua.execute(f'for _,f in ipairs(frames) do if f.label and f.parent==RollCallOptions and f.label.text=="{page}" then f.scripts.OnClick(f) end end')
+    lua.execute(f'for _,f in ipairs(frames) do if f.label and f.parent==LootBoardOptions and f.label.text=="{page}" then f.scripts.OnClick(f) end end')
     lua.execute("""for _,f in ipairs(frames) do if f.kind=="Slider" and f.parent.option then local o=f.parent.option
       f.thumb.points={{"LEFT",(f.value-o.min)/(o.max-o.min)*74,0}} f.thumb.bgcolor={1,1,1,1} end end""")
-    o = lua.eval("RollCallOptions"); o.points = lua.table_from([lua.table_from(["TOPLEFT", 0, 0])])
+    o = lua.eval("LootBoardOptions"); o.points = lua.table_from([lua.table_from(["TOPLEFT", 0, 0])])
     res = []; draw(o, (0, 0, 660, 420), res)
     return f'<div style="position:relative;width:660px;height:420px;margin:0 0 14px">{res[0][1]}</div>'
 CSS = "@font-face{font-family:H;src:url(font.ttf)}i{position:absolute;display:block}.t{font:normal 12px H;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;text-shadow:1px 1px #000c}"
@@ -117,5 +117,5 @@ CSS = "@font-face{font-family:H;src:url(font.ttf)}i{position:absolute;display:bl
 H = max(y, 44 + h.h) + 14
 (out_dir / "preview.html").write_text(f"""<!doctype html><meta charset=utf-8><style>@font-face{{font-family:H;src:url(font.ttf)}}
 body{{margin:0;width:610px;height:{H:.0f}px;background:linear-gradient(160deg,#2b3a35,#1c2430);position:relative;overflow:hidden}}
-i{{position:absolute;display:block}}.t{{font:normal 12px H;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;text-shadow:1px 1px #000c}}</style><div class=t style="position:absolute;left:20px;top:17px;color:#fff">Roll window: opens when loot drops</div><div class=t style="position:absolute;left:300px;top:17px;color:#fff">List of rolls: type /rollcall</div>{''.join(parts)}""", encoding="utf-8")
+i{{position:absolute;display:block}}.t{{font:normal 12px H;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;text-shadow:1px 1px #000c}}</style><div class=t style="position:absolute;left:20px;top:17px;color:#fff">Roll window: opens when loot drops</div><div class=t style="position:absolute;left:300px;top:17px;color:#fff">List of rolls: type /lootboard</div>{''.join(parts)}""", encoding="utf-8")
 print("610 x", round(H))

@@ -1,4 +1,4 @@
--- RollCall: the options window, laid out like ShadyDealer's: pages at the left,
+-- LootBoard: the options window, laid out like ShadyDealer's: pages at the left,
 -- striped rows of two settings at the right. Every change shows at once.
 local _, ns = ...
 local Style = ns.Style
@@ -28,7 +28,7 @@ local PAGES = {
       { "Roll Window",
         { Toggle("enabled", "Open the roll window", "Off: nothing pops up, and after a /reload you roll in the game's own windows again. The list still keeps every roll."),
           Choice("when", "Show an item", { { "drop", "When it drops" }, { "end", "When it ends" } }, "Right away, to watch the rolls come in, or only for the result.") },
-        { Toggle("rollHere", "Roll in this window", "Need, Greed and Pass are in the RollCall window, and the game's own roll windows stay away. After switching it off, type /reload to get those back."),
+        { Toggle("rollHere", "Roll in this window", "Need, Greed and Pass are in the LootBoard window, and the game's own roll windows stay away. After switching it off, type /reload to get those back."),
           Toggle("closeOnPass", "Remove it when I pass", "The item goes away as soon as you pass on it.") } },
       { "Item Quality",
         { Toggle("quality2", "Green items", "Also for the list of rolls."), Toggle("quality3", "Blue items", "Also for the list of rolls.") },
@@ -59,9 +59,9 @@ local PAGES = {
         { Toggle("soundNew", "When something drops"), Toggle("soundWin", "When I win an item") } },
       { "Chat and Minimap",
         { Toggle("chat", "Write the winner in chat", "Only you see it."),
-          Toggle("minimap", "Dice at the minimap", "Without it, type /rollcall options to come back here.") } },
-      { "RollCall",
-        { Button("List of rolls", "Open", function() ns.ToggleHistory() end, "Every roll of this session. Also with /rollcall or a right-click on the dice."),
+          Toggle("minimap", "Dice at the minimap", "Without it, type /lootboard options to come back here.") } },
+      { "LootBoard",
+        { Button("List of rolls", "Open", function() ns.ToggleHistory() end, "Every roll of this session. Also with /lootboard or a right-click on the dice."),
           Button("All options", "Back to default", function()
               ns.FillDefaults(true)
               ns.Apply()
@@ -228,7 +228,7 @@ local function Select(n)
 end
 
 local function Build()
-    window = CreateFrame("Frame", "RollCallOptions", UIParent)
+    window = CreateFrame("Frame", "LootBoardOptions", UIParent)
     window:SetSize(WIDTH, HEIGHT)
     window:SetPoint("CENTER")
     window:Hide()
@@ -236,7 +236,7 @@ local function Build()
     window:EnableMouse(true)
     Style.Panel(window)
     Style.DragBy(window, window, function() end)
-    table.insert(UISpecialFrames, "RollCallOptions") -- Escape closes it
+    table.insert(UISpecialFrames, "LootBoardOptions") -- Escape closes it
     local side = window:CreateTexture(nil, "BACKGROUND", nil, -7)
     side:SetPoint("TOPLEFT", 1, -1)
     side:SetPoint("BOTTOMLEFT", 1, 1)
@@ -244,7 +244,7 @@ local function Build()
     side:SetColorTexture(0, 0, 0, 0.35)
     window.title = Style.Text(window, 15)
     window.title:SetPoint("TOPLEFT", 14, -14)
-    window.title:SetText("RollCall")
+    window.title:SetText("LootBoard")
     for i, page in ipairs(PAGES) do
         local tab = CreateFrame("Button", nil, window)
         tab:SetSize(SIDE - 1, 28)

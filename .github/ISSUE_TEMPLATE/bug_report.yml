@@ -1,11 +1,11 @@
 name: Bug report
-description: Something in RollCall is broken or shows a Lua error.
+description: Something in LootBoard is broken or shows a Lua error.
 labels: [bug]
 body:
   - type: input
     id: version
     attributes:
-      label: RollCall version
+      label: LootBoard version
       description: Shown in the AddOns list on the character screen.
       placeholder: "0.11.0"
     validations:
@@ -30,4 +30,4 @@ body:
     id: addons
     attributes:
       label: Other addons
-      description: Does it still happen with only RollCall enabled?
+      description: Does it still happen with only LootBoard enabled?

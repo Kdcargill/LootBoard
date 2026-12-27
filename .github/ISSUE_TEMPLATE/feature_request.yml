@@ -1,11 +1,11 @@
 name: Idea
-description: Suggest something RollCall could do.
+description: Suggest something LootBoard could do.
 labels: [enhancement]
 body:
   - type: textarea
     id: idea
     attributes:
       label: What would you like?
-      description: What should RollCall do, and when would it help you?
+      description: What should LootBoard do, and when would it help you?
     validations:
       required: true

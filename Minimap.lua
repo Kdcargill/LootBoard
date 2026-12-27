@@ -1,4 +1,4 @@
--- RollCall: the dice at the minimap. A plain named button, like ShadyDealer's and
+-- LootBoard: the dice at the minimap. A plain named button, like ShadyDealer's and
 -- Shardwise's, so EllesmereUI's minimap can gather it with the others.
 local _, ns = ...
 
@@ -31,7 +31,7 @@ end
 
 function ns.CreateMinimapButton()
     if button or not Minimap then return end
-    button = CreateFrame("Button", "RollCallMinimapButton", Minimap)
+    button = CreateFrame("Button", "LootBoardMinimapButton", Minimap)
     button:SetSize(31, 31)
     button:SetFrameStrata("MEDIUM")
     button:SetFrameLevel(8)
@@ -49,7 +49,7 @@ function ns.CreateMinimapButton()
     border:SetPoint("TOPLEFT")
     button:SetScript("OnClick", function(_, mouse) ns.MinimapClick(mouse) end)
     button:SetScript("OnEnter", function(self)
-        ns.Style.Tooltip(self, "RollCall", { "Left-click: options", "Right-click: the list of rolls", "Drag: move around the minimap" })
+        ns.Style.Tooltip(self, "LootBoard", { "Left-click: options", "Right-click: the list of rolls", "Drag: move around the minimap" })
     end)
     button:SetScript("OnLeave", function() GameTooltip:Hide() end)
     button:SetScript("OnDragStart", function(self)

@@ -1,4 +1,4 @@
--- RollCall: the list of this session's rolls (/rollcall). Click an item to see everyone's roll.
+-- LootBoard: the list of this session's rolls (/lootboard). Click an item to see everyone's roll.
 local _, ns = ...
 local Style = ns.Style
 
@@ -31,7 +31,7 @@ local function Toggle(line)
 end
 
 local function Build()
-    window = CreateFrame("Frame", "RollCallHistory", UIParent)
+    window = CreateFrame("Frame", "LootBoardHistory", UIParent)
     window:SetSize(WIDTH, 100)
     window:Hide()
     Style.Movable(window)
@@ -40,10 +40,10 @@ local function Build()
     window.paint = Style.Panel(window)
     Style.DragBy(window, window, Moved, true)
     Place()
-    table.insert(UISpecialFrames, "RollCallHistory") -- Escape closes it
+    table.insert(UISpecialFrames, "LootBoardHistory") -- Escape closes it
     local title = Style.Text(window, 14)
     title:SetPoint("TOPLEFT", 14, -11)
-    title:SetText("RollCall")
+    title:SetText("LootBoard")
     window.title = title
     local rule = window:CreateTexture(nil, "ARTWORK")
     rule:SetColorTexture(1, 1, 1, 0.06)

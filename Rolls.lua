@@ -1,4 +1,4 @@
--- RollCall: reads the game's own loot history and turns it into one record per
+-- LootBoard: reads the game's own loot history and turns it into one record per
 -- drop. Window.lua draws the records.
 local _, ns = ...
 
@@ -373,8 +373,8 @@ ns.events = events
 events:RegisterEvent("PLAYER_LOGIN")
 events:SetScript("OnEvent", function(_, event, encounterID, length)
     if event == "PLAYER_LOGIN" then
-        RollCallDB = type(RollCallDB) == "table" and RollCallDB or {}
-        ns.db = RollCallDB
+        LootBoardDB = type(LootBoardDB) == "table" and LootBoardDB or {}
+        ns.db = LootBoardDB
         if ns.db.grow == "up" then ns.db.x, ns.db.y = nil, nil end -- that spot was the bottom corner
         ns.db.grow = nil
         ns.FillDefaults()

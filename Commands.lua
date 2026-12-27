@@ -1,9 +1,9 @@
--- RollCall: the test mode, the /rollcall command and the addon menu button.
+-- LootBoard: the test mode, the /lootboard command and the addon menu button.
 local _, ns = ...
 
 function ns.Say(text)
     local r, g, b = ns.Style.Accent()
-    print(("|cff%02x%02x%02xRollCall:|r %s"):format(r * 255, g * 255, b * 255, text))
+    print(("|cff%02x%02x%02xLootBoard:|r %s"):format(r * 255, g * 255, b * 255, text))
 end
 local Say = ns.Say
 
@@ -156,7 +156,7 @@ function ns.StartTest()
     KeepComing(run)
     ns.RefreshHistory()
     ns.RefreshOptions()
-    Say("test mode is on, with made-up rolls. Try Need, Greed and Pass, and drag the window where you want it. The x or /rollcall test ends it.")
+    Say("test mode is on, with made-up rolls. Try Need, Greed and Pass, and drag the window where you want it. The x or /lootboard test ends it.")
 end
 
 function ns.StopTest(why)
@@ -175,12 +175,12 @@ function ns.ToggleTest()
 end
 
 local HELP = {
-    "/rollcall options: all settings, also under the dice at the minimap",
-    "/rollcall: the list of this session's rolls",
-    "/rollcall test: test mode on or off, with made-up rolls",
-    "/rollcall time 10: seconds a finished roll stays",
-    "/rollcall size 100: window size in percent",
-    "/rollcall reset: back to the first position and size",
+    "/lootboard options: all settings, also under the dice at the minimap",
+    "/lootboard: the list of this session's rolls",
+    "/lootboard test: test mode on or off, with made-up rolls",
+    "/lootboard time 10: seconds a finished roll stays",
+    "/lootboard size 100: window size in percent",
+    "/lootboard reset: back to the first position and size",
 }
 
 -- After any setting changed.
@@ -212,9 +212,8 @@ function ns.ResetPositions()
     ns.Apply()
 end
 
-SLASH_ROLLCALL1 = "/rollcall"
-SLASH_ROLLCALL2 = "/rollup" -- its first name, Dec 2026
-SlashCmdList.ROLLCALL = function(msg)
+SLASH_LOOTBOARD1 = "/lootboard"
+SlashCmdList.LOOTBOARD = function(msg)
     local db = ns.db
     local word, value = (msg or ""):lower():match("^%s*(%S*)%s*(%S*)")
     value = tonumber(value)
@@ -241,6 +240,6 @@ SlashCmdList.ROLLCALL = function(msg)
 end
 
 -- The dice in the minimap's addon menu, the same as the minimap button.
-function RollCall_OnAddonCompartmentClick(_, button)
+function LootBoard_OnAddonCompartmentClick(_, button)
     ns.MinimapClick(button)
 end

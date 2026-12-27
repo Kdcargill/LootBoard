@@ -1,4 +1,4 @@
--- RollCall: the window with every item being rolled on, one part per item.
+-- LootBoard: the window with every item being rolled on, one part per item.
 local _, ns = ...
 local Style = ns.Style
 
@@ -320,7 +320,7 @@ function Layout()
     window.title:SetTextColor(Style.Accent())
     window.paint()
     if show then
-        window.title:SetText(ns.testing and "RollCall |cffffffffTest mode|r" or "RollCall")
+        window.title:SetText(ns.testing and "LootBoard |cffffffffTest mode|r" or "LootBoard")
         window.empty:SetShown(#open == 0)
         window:Show()
     end
@@ -360,7 +360,7 @@ end
 
 local function CreateWindow()
     if window then return end
-    window = CreateFrame("Frame", "RollCallFrame", UIParent)
+    window = CreateFrame("Frame", "LootBoardFrame", UIParent)
     Style.Movable(window)
     window:EnableMouse(true)
     window.paint = Style.Panel(window)
@@ -371,7 +371,7 @@ local function CreateWindow()
     window.logo:SetTexture(ns.LOGO)
     window.logo:SetSize(16, 16)
     window.logo:SetPoint("TOPLEFT", PAD, -7)
-    window.title:SetText("RollCall")
+    window.title:SetText("LootBoard")
     window.close = Style.CloseButton(window, function()
         if ns.testing then return ns.StopTest() end
         if ns.CloseAll(true) then ns.Say("choose Need, Greed or Pass first; the rest is closed.") end

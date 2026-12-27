@@ -32,8 +32,8 @@ jobs:
             echo "::error::CHANGELOG.md has no filled-in '## [$version]' section. Write what changed before tagging."
             exit 1
           fi
-          if ! grep -qx "## Version: $version" RollCall.toc; then
-            echo "::error::RollCall.toc doesn't say '## Version: $version'."
+          if ! grep -qx "## Version: $version" LootBoard.toc; then
+            echo "::error::LootBoard.toc doesn't say '## Version: $version'."
             exit 1
           fi
       - uses: BigWigsMods/packager@v2

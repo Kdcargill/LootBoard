@@ -25,4 +25,4 @@ jobs:
         with:
           python-version: "3.12"
       - run: pip install lupa
-      - run: python -I tests/test_rollcall.py
+      - run: python -I tests/test_lootboard.py

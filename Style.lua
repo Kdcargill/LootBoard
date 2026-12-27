@@ -1,4 +1,4 @@
--- RollCall: the look. The same palette, font, thin borders and list shades as ShadyDealer
+-- LootBoard: the look. The same palette, font, thin borders and list shades as ShadyDealer
 -- and Shardwise. If EllesmereUI is installed, its accent color and font are used,
 -- so all of them match.
 local _, ns = ...

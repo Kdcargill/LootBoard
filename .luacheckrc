@@ -1,4 +1,4 @@
--- luacheck settings for RollCall (WoW addon, Lua 5.1).
+-- luacheck settings for LootBoard (WoW addon, Lua 5.1).
 -- The WoW API is huge, so reading unknown globals (113) is allowed; writing a global
 -- by accident (111, 112) is not: everything lives in the addon's private table.
 std = "lua51"
@@ -13,8 +13,8 @@ ignore = {
     "432/self", -- a handler's own self inside another handler
 }
 globals = {
-    "RollCallDB",
-    "SLASH_ROLLCALL1", "SLASH_ROLLCALL2",
+    "LootBoardDB",
+    "SLASH_LOOTBOARD1",
     "SlashCmdList",
-    "RollCall_OnAddonCompartmentClick",
+    "LootBoard_OnAddonCompartmentClick",
 }

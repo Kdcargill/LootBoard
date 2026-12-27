@@ -1,8 +1,13 @@
 # Changelog
 
-All notable changes to RollCall. The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and versions follow [Semantic Versioning](https://semver.org/).
+All notable changes to LootBoard. The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and versions follow [Semantic Versioning](https://semver.org/).
 
 ## [Unreleased]
+
+## [0.13.0] - 2026-12-26
+
+### Changed
+- The addon is called LootBoard now, because CurseForge already has an addon named Roll Call. The command is `/lootboard`.
 
 ## [0.12.4] - 2026-12-26
 
@@ -22,6 +27,6 @@ The first version on GitHub.
 ### Added
 - One window with every item your group rolls on: the time left, and everyone's roll with their class, their choice and their number.
 - Need, Greed and Pass buttons in that window, in place of the game's own roll windows.
-- A list of this session's rolls (`/rollcall`).
+- A list of this session's rolls (`/lootboard`).
 - Options, a dice at the minimap, and a test mode with made-up rolls.
 - Smooth animations: items open up, slide, fade and scroll instead of jumping. They can be switched off.
