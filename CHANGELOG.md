@@ -4,10 +4,10 @@ All notable changes to RollCall. The format follows [Keep a Changelog](https://k
 
 ## [Unreleased]
 
-## [0.12.2] - 2026-12-26
+## [0.12.3] - 2026-12-26
 
 ### Changed
-- The close buttons have a deep red box with a white x. It lights up under the mouse.
+- The close buttons have a rust-colored box with a cream x. It lights up under the mouse.
 
 ## [0.12.0] - 2026-12-26
 
