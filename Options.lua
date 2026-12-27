@@ -270,7 +270,7 @@ local function Build()
     Style.Button(try, "Start test mode", function() ns.ToggleTest() end)
     window.try = try
     window.close = Style.CloseButton(window, function() window:Hide() end)
-    window.close:SetPoint("TOPRIGHT", -8, -8)
+    window.close:SetPoint("TOPRIGHT", -10, -10)
     window.close:SetFrameLevel(window:GetFrameLevel() + 20)
     Select(1)
 end

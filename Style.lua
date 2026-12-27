@@ -67,13 +67,22 @@ end
 
 function Style.CloseButton(frame, onClick)
     local close = CreateFrame("Button", nil, frame)
-    close:SetSize(20, 20)
-    local x = Style.Text(close, 13)
-    x:SetPoint("CENTER")
+    close:SetSize(16, 16)
+    local r, g, b = unpack(Style.BAD) -- the red of the last seconds of a roll
+    local bg = close:CreateTexture(nil, "BACKGROUND")
+    bg:SetAllPoints()
+    local border = Style.Border(close, r, g, b, 0.7)
+    local x = Style.Text(close, 12)
+    x:SetPoint("CENTER", 0, 1)
     x:SetText("x")
-    x:SetTextColor(1, 1, 1, 0.6)
-    close:SetScript("OnEnter", function() x:SetTextColor(1, 1, 1, 1) end)
-    close:SetScript("OnLeave", function() x:SetTextColor(1, 1, 1, 0.6) end)
+    local function paint(over)
+        bg:SetColorTexture(r, g, b, over and 0.55 or 0.18)
+        border(r, g, b, over and 1 or 0.7)
+        if over then x:SetTextColor(1, 1, 1, 1) else x:SetTextColor(r, g, b, 1) end
+    end
+    paint(false)
+    close:SetScript("OnEnter", function() paint(true) end)
+    close:SetScript("OnLeave", function() paint(false) end)
     close:SetScript("OnClick", onClick)
     return close
 end

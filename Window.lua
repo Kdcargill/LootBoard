@@ -376,7 +376,7 @@ local function CreateWindow()
         if ns.testing then return ns.StopTest() end
         if ns.CloseAll(true) then ns.Say("choose Need, Greed or Pass first; the rest is closed.") end
     end)
-    window.close:SetPoint("TOPRIGHT", -4, -4)
+    window.close:SetPoint("TOPRIGHT", -6, -6)
     window.count = Style.Text(window, 11)
     window.count:SetPoint("TOPRIGHT", -28, -9)
     window.count:SetTextColor(1, 1, 1, Style.DIM)
