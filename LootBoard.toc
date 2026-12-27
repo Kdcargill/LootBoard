@@ -2,7 +2,7 @@
 ## Title: LootBoard
 ## Notes: Shows the items your group rolls on in one small window, with everyone who rolled, how they rolled and what they got. Type /lootboard.
 ## Author: Kdcargill
-## Version: 0.14.0-beta.2
+## Version: 0.14.0-beta.3
 ## X-Curse-Project-ID: 1907614
 ## X-Website: https://github.com/Kdcargill/LootBoard
 ## X-License: All Rights Reserved

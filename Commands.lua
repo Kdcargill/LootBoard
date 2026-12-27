@@ -95,11 +95,16 @@ local function Play(drop)
         for i, p in ipairs(drop.picks) do
             local entry = entries[i]
             if entry.me then
-                rec.choose = function(kind)
+                local function choose(kind)
                     if mine ~= run or not rec.roll.open then return end
                     rec.roll.open = false
                     pick(entry, kind)
                     update()
+                end
+                rec.choose = function(kind)
+                    -- an epic binds here, to show the question that comes with it
+                    if kind ~= "pass" and rec.quality == 4 and ns.Ask(rec, function() choose(kind) end) then return end
+                    choose(kind)
                 end
             else
                 C_Timer.After(i * drop.length / 7, function()

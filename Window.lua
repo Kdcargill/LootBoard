@@ -14,10 +14,12 @@ local parts = {}   -- the frames on the window from top to bottom, also those on
 local spare = {}   -- frames to use again
 local moving = false
 local Layout, Move
+local ask         -- the box above the window that asks if you are sure
 
 local function PlaceWindow()
     window:SetSize(ns.db.width, ns.db.height)
     Style.Place(window, ns.db, 355, 160)
+    if ask then ask.place() end
 end
 local function Moved(x, y)
     ns.db.x, ns.db.y = x, y
@@ -319,8 +321,73 @@ local function SortParts()
     parts = sorted
 end
 
+-- "Looting this will bind it to you", in a small box right above the window, or under it
+-- when there is no room above.
+local function CreateAsk()
+    ask = CreateFrame("Frame", "LootBoardConfirm", window)
+    ask:EnableMouse(true)
+    ask.paint = Style.Panel(ask)
+    ask.text = Style.Text(ask, 12)
+    ask.text:SetPoint("TOPLEFT", PAD, -9)
+    ask.text:SetWordWrap(true)
+    ask.text:SetJustifyH("CENTER")
+    local function button(label, onClick)
+        local btn = CreateFrame("Button", nil, ask)
+        Style.Button(btn, label, onClick)
+        return btn
+    end
+    ask.okay = button(OKAY, function()
+        local answer = ask.answer
+        ask:Hide()
+        if answer then answer() end
+    end)
+    ask.cancel = button(CANCEL, function() ask:Hide() end)
+    ask:SetScript("OnHide", function()
+        ask.rec, ask.answer = nil, nil
+        ask:Hide() -- also when the window under it went
+    end)
+    function ask.place()
+        local width = ns.db.width
+        local wide = (width - 2 * PAD - 4) / 2
+        ask.text:SetWidth(width - 2 * PAD)
+        local height = 9 + math.ceil(ask.text:GetStringHeight()) + 8
+        for i, btn in ipairs({ ask.okay, ask.cancel }) do
+            btn:SetSize(wide, CHOICES - 2)
+            btn:ClearAllPoints()
+            btn:SetPoint("TOPLEFT", PAD + (i - 1) * (wide + 4), -height)
+        end
+        height = height + CHOICES - 2 + PAD
+        ask:SetSize(width, height)
+        ask:ClearAllPoints()
+        local top = window:GetTop()
+        if top and (top + 4 + height) * ns.db.scale > UIParent:GetHeight() then
+            ask:SetPoint("TOPLEFT", window, "BOTTOMLEFT", 0, -4)
+        else
+            ask:SetPoint("BOTTOMLEFT", window, "TOPLEFT", 0, 4)
+        end
+    end
+    table.insert(UISpecialFrames, "LootBoardConfirm") -- Escape is Cancel
+end
+
+-- Asks if you are sure about an item that binds. answer runs on Okay. A new question takes
+-- the place of the last one, as in the game. Says if it could ask.
+function ns.Ask(rec, answer)
+    if not (window and window:IsShown() and rec and rec.open and ns.Choosing(rec)) then return false end
+    if not ask then CreateAsk() end
+    local r, g, b = Style.QualityColor(rec.quality)
+    local name = C_Item.GetItemInfo(rec.info.link) or rec.info.link:match("%[(.-)%]") or "Item"
+    ask.text:SetText(LOOT_NO_DROP:format(("|cff%02x%02x%02x%s|r"):format(r * 255, g * 255, b * 255, name)))
+    ask.rec, ask.answer = rec, answer
+    ask.paint()
+    ask.place()
+    ask:Show()
+    return true
+end
+
 function Layout()
     if not window then return end
+    -- chosen another way, or too late: nothing left to ask
+    if ask and ask.rec and not (ask.rec.open and ns.Choosing(ask.rec)) then ask:Hide() end
     Sort()
     local show = #open > 0 or ns.testing == true -- in test mode it stays, to be placed
     local fresh = not window:IsShown()

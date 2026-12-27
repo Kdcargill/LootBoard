@@ -4,6 +4,11 @@ All notable changes to LootBoard. The format follows [Keep a Changelog](https://
 
 ## [Unreleased]
 
+## [0.14.0-beta.3] - 2026-12-27
+
+### Changed
+- When you choose Need or Greed for an item that binds, the game's question comes in a small box right above the LootBoard window instead of the middle of the screen. Without room above, it comes under the window. In test mode an epic asks too, so you can see it.
+
 ## [0.14.0-beta.2] - 2026-12-26
 
 ### Changed

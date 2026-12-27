@@ -248,7 +248,7 @@ end
 local ROLL_TYPE = { pass = 0, need = 1, greed = 2, transmog = 4 }
 local rolls = {}      -- the game's roll id -> record
 local ended = {}      -- roll id -> when it ended, in case another addon rolled before we heard of it
-local routeClosed = false
+local routeClosed, confirmClosed = false, false
 
 function ns.Choose(rec, kind)
     if not ns.Choosing(rec) then return end
@@ -327,6 +327,19 @@ local function StartRoll(id, length)
     if not fine then geterrorhandler()(added) end
 end
 
+-- You chose Need or Greed for an item that binds, and the game wants to hear it twice. The
+-- question stands above our window; if that fails, the game asks it in its own way.
+local function ConfirmRoll(id, kind)
+    if not confirmClosed then return end
+    local eui = _G.EllesmereUI and _G.EllesmereUI._LootRolls
+    if eui and eui.AutoConfirmActive and eui.AutoConfirmActive() then return end -- it asks or answers itself
+    local rec = rolls[id]
+    local fine, asked = pcall(ns.Ask, rec, function() ConfirmLootRoll(id, kind) end)
+    if fine and asked then return end
+    if ConfirmLootRollDialog_Show then ConfirmLootRollDialog_Show(id, kind) end
+    if not fine then geterrorhandler()(asked) end
+end
+
 -- Rolling happens in our window, so the game's own popups stay shut. They open from one
 -- event in the game's event list; taking it out leaves the popups themselves alone.
 -- Opening it again from an addon could break them, so that waits for a /reload.
@@ -336,6 +349,10 @@ function ns.TakeOver()
     if InputUtil and InputUtil.IsGamepadUIEnabled and InputUtil.IsGamepadUIEnabled() then return end
     GameEvent.UnregisterInternalEvent("START_LOOT_ROLL")
     routeClosed = true
+    if ConfirmLootRoll then
+        GameEvent.UnregisterInternalEvent("CONFIRM_LOOT_ROLL")
+        confirmClosed = true
+    end
 end
 
 -- Updates come in bursts, so each encounter is read once shortly after.
@@ -381,6 +398,7 @@ events:SetScript("OnEvent", function(_, event, encounterID, length)
         ns.CreateMinimapButton()
         ns.TakeOver()
         events:RegisterEvent("START_LOOT_ROLL")
+        events:RegisterEvent("CONFIRM_LOOT_ROLL")
         events:RegisterEvent("CANCEL_LOOT_ROLL")
         events:RegisterEvent("CANCEL_ALL_LOOT_ROLLS")
         if not (C_LootHistory and C_LootHistory.GetSortedDropsForEncounter) then return end
@@ -404,6 +422,8 @@ events:SetScript("OnEvent", function(_, event, encounterID, length)
         end
     elseif event == "START_LOOT_ROLL" then
         StartRoll(encounterID, length)
+    elseif event == "CONFIRM_LOOT_ROLL" then
+        ConfirmRoll(encounterID, length)
     elseif event == "CANCEL_LOOT_ROLL" then
         if encounterID then EndRoll(encounterID) end
     elseif event == "CANCEL_ALL_LOOT_ROLLS" then

@@ -90,7 +90,10 @@ Item={CreateFromItemLink=function(_,l) return {IsItemEmpty=function() return fal
 SECRET={}
 -- the game's own roll popups and roll ids
 popups, active, route, rolled = {}, {}, true, {}
-GameEvent={UnregisterInternalEvent=function(e) assert(e=="START_LOOT_ROLL") route=false end}
+confirmRoute, confirmed, OKAY, CANCEL, LOOT_NO_DROP = true, {}, "Okay", "Cancel", "Looting %s will bind it to you."
+GameEvent={UnregisterInternalEvent=function(e) assert(e=="START_LOOT_ROLL" or e=="CONFIRM_LOOT_ROLL") if e=="START_LOOT_ROLL" then route=false else confirmRoute=false end end}
+function ConfirmLootRoll(id,kind) confirmed[#confirmed+1]=id..":"..kind stop(id) end
+gameAsked={} function ConfirmLootRollDialog_Show(id,kind) gameAsked[#gameAsked+1]=id..":"..kind end
 function GroupLootContainer_AddRoll(id) popups[#popups+1]=id end
 function geterrorhandler() return function(e) lastError=e end end
 LOOT_ROLL_INELIGIBLE_REASON1="Your class may not roll need on this item."
@@ -99,7 +102,7 @@ function GetLootRollItemInfo(id) local a=active[id] if not a then return end
 function GetLootRollItemLink(id) return link(active[id].item) end
 function GetLootRollTimeLeft(id) return (active[id].ends-clock)*1000 end
 function GetActiveLootRollIDs() local t={} for id in pairs(active) do t[#t+1]=id end return t end
-function RollOnLoot(id,kind) rolled[#rolled+1]=id..":"..kind if active[id].bop and kind>0 then return end stop(id) end
+function RollOnLoot(id,kind) rolled[#rolled+1]=id..":"..kind if active[id].bop and kind>0 then fire("CONFIRM_LOOT_ROLL",id,kind,"") return end stop(id) end
 function stop(id) active[id]=nil fire("CANCEL_LOOT_ROLL",id) end
 function start(id,item,o) o=o or {} o.item=item o.ends=clock+(o.length or 60) active[id]=o
   if route then GroupLootContainer_AddRoll(id) end fire("START_LOOT_ROLL",id,(o.length or 60)*1000) end
@@ -401,6 +404,36 @@ def rolling_in_the_window():
       advance(3.2) assert(c.entry.rec.lost) advance(11) assert(#cards()==0)
       -- history first, then the roll; and running out of time
       history[8]={D(3,1,{R("Rowan","ROGUE",4)},{duration=20})} update(8,1) start(7,3,{length=20}) assert(#cards()==1 and cards()[1].choose.shown) advance(20.5) assert(not cards()[1].choose.shown)
+    """)
+
+@test
+def binding_items_ask_above_the_window():
+    game().execute("""
+      assert(confirmRoute==false,"the game would ask too") local ask=function() return LootBoardConfirm and LootBoardConfirm.shown end
+      start(1,4,{bop=true}) start(2,3) start(3,3,{bop=true,length=20}) advance(0.5) local w=LootBoardFrame
+      press(cards()[2],"greed") assert(not ask(),"asked about an item that doesn't bind") advance(0.5)
+      press(cards()[1],"need") local a=LootBoardConfirm assert(ask() and a.text.text:find("Looting .*Epic.* will bind") and #confirmed==0 and cards()[1].choose.shown)
+      assert(a.w==w.w and a.points[1][1]=="BOTTOMLEFT" and a.points[1][2]==w and a.points[1][3]=="TOPLEFT","not above the window")
+      -- cancel: nothing happens and you can still choose
+      a.cancel.scripts.OnClick() assert(not ask() and #confirmed==0 and cards()[1].choose.shown)
+      press(cards()[1],"greed") assert(ask()) a.okay.scripts.OnClick() assert(not ask() and #confirmed==1 and confirmed[1]=="1:2" and not cards()[2].choose.shown)
+      -- Pass doesn't ask, and takes an open question away; so does running out of time
+      advance(0.5) press(cards()[1],"need") assert(ask()) press(cards()[1],"pass") assert(not ask() and rolled[#rolled]=="3:0")
+      start(4,4,{bop=true,length=5}) advance(0.5) press(cards()[1],"need") assert(ask()) advance(5) assert(not ask() and #confirmed==1)
+      -- a second question takes the place of the first
+      start(5,4,{bop=true}) start(6,3,{bop=true}) advance(0.5) press(cards()[1],"need") press(cards()[2],"need") assert(a.text.text:find("Blue")) a.okay.scripts.OnClick() assert(confirmed[2]=="6:1")
+      -- no room above: under the window
+      UIParent.h=620 press(cards()[1],"need") assert(a.points[1][1]=="TOPLEFT" and a.points[1][3]=="BOTTOMLEFT") a.cancel.scripts.OnClick()
+      assert(#gameAsked==0) ns.Ask=function() error("broken") end press(cards()[1],"need") assert(gameAsked[1]=="5:1" and lastError,"nobody asked")
+    """)
+    # switched off: the game asks
+    g = game("LootBoardDB={rollHere=false}"); g.execute('assert(route and confirmRoute) fire("CONFIRM_LOOT_ROLL",1,1,"") assert(not LootBoardConfirm and #gameAsked==0)')
+    # EllesmereUI asks or answers itself
+    g = game("EllesmereUI={_LootRolls={AutoConfirmActive=function() return true end}}"); g.execute('start(1,4,{bop=true}) advance(0.5) press(cards()[1],"need") assert(not LootBoardConfirm and #gameAsked==0)')
+    # test mode shows it for an epic
+    game().execute("""
+      SlashCmdList.LOOTBOARD("test") advance(1) local c for _,x in ipairs(cards()) do if x.entry.rec.quality==4 then c=x end end
+      press(c,"greed") assert(LootBoardConfirm.shown and c.choose.shown) LootBoardConfirm.okay.scripts.OnClick() assert(not c.choose.shown and #confirmed==0 and not LootBoardConfirm.shown)
     """)
 
 @test

@@ -28,7 +28,7 @@ local PAGES = {
       { "Roll Window",
         { Toggle("enabled", "Open the roll window", "Off: nothing pops up, and after a /reload you roll in the game's own windows again. The list still keeps every roll."),
           Choice("when", "Show an item", { { "drop", "When it drops" }, { "end", "When it ends" } }, "Right away, to watch the rolls come in, or only for the result.") },
-        { Toggle("rollHere", "Roll in this window", "Need, Greed and Pass are in the LootBoard window, and the game's own roll windows stay away. After switching it off, type /reload to get those back."),
+        { Toggle("rollHere", "Roll in this window", "Need, Greed and Pass are in the LootBoard window, and the game's own roll windows stay away. If an item binds to you, the question comes in a small box above the window. After switching it off, type /reload to get those back."),
           Toggle("closeOnPass", "Remove it when I pass", "The item goes away as soon as you pass on it.") } },
       { "Item Quality",
         { Toggle("quality2", "Green items", "Also for the list of rolls."), Toggle("quality3", "Blue items", "Also for the list of rolls.") },
