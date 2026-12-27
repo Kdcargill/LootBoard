@@ -74,16 +74,16 @@ function Style.CloseButton(frame, onClick)
     local x = Style.Text(close, 12)
     x:SetPoint("CENTER", 0, 1)
     x:SetText("x")
-    -- Rust: between red and the brown of the window on the color wheel, with a cream x.
+    -- Looks like the Need, Greed and Pass buttons, and turns red under the mouse.
     local function paint(over)
         if over then
-            bg:SetColorTexture(0.46, 0.22, 0.13, 1)
-            border(0.72, 0.4, 0.28, 1)
-            x:SetTextColor(1, 0.97, 0.90, 1)
+            bg:SetColorTexture(0.50, 0.14, 0.11, 1)
+            border(0.72, 0.26, 0.20, 1)
+            x:SetTextColor(1, 1, 1, 1)
         else
-            bg:SetColorTexture(0.27, 0.14, 0.09, 1)
-            border(0.5, 0.28, 0.19, 1)
-            x:SetTextColor(0.91, 0.87, 0.79, 1)
+            bg:SetColorTexture(0.089, 0.080, 0.072, 0.6)
+            border(1, 1, 1, 0.3)
+            x:SetTextColor(1, 1, 1, 0.75)
         end
     end
     paint(false)
