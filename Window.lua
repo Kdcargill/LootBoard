@@ -9,7 +9,7 @@ local ROW = Style.ROW
 local HEAD = 28              -- the title bar
 
 local window
-local open = {}    -- { rec, closeAt, part }, oldest first
+local open = {}    -- { rec, closeAt, part, choosing, turn }, from top to bottom
 local parts = {}   -- the frames on the window from top to bottom, also those on their way out
 local spare = {}   -- frames to use again
 local moving = false
@@ -213,6 +213,10 @@ local function ShowScroll()
     end
 end
 
+local function HideTooltip(part)
+    if GameTooltip:IsOwned(part.item) or GameTooltip:IsOwned(part.item.hover) then GameTooltip:Hide() end
+end
+
 local function Release(part)
     part:Hide()
     part.entry, part.leaving, part.tall, part.y, part.left, part.choosing, part.closing = nil, nil, nil, nil, nil, nil, nil
@@ -271,8 +275,53 @@ function Move(k)
     ShowScroll()
 end
 
+-- What still needs your choice stands at the top, oldest first. Once you chose, an item
+-- goes to the bottom: it closes where it was and opens up there.
+local turns = 0
+local function Sort()
+    local was = {}
+    for i, e in ipairs(open) do
+        local choosing = ns.Choosing(e.rec) and true or false
+        if e.choosing ~= choosing then
+            turns = turns + 1
+            e.choosing, e.turn, was[e] = choosing, turns, i
+        end
+    end
+    table.sort(open, function(a, b)
+        if a.choosing ~= b.choosing then return a.choosing end
+        return a.turn < b.turn
+    end)
+    for i, e in ipairs(open) do
+        if was[e] and was[e] ~= i and e.part then
+            HideTooltip(e.part)
+            e.part.leaving, e.part = true, nil
+        end
+    end
+end
+
+-- Puts the frames in the order of the items. One on its way out stays behind the one it followed.
+local function SortParts()
+    local sorted, behind, last = {}, {}, nil
+    for _, part in ipairs(parts) do
+        if not part.leaving then
+            last = part
+        elseif last then
+            behind[last] = behind[last] or {}
+            table.insert(behind[last], part)
+        else
+            sorted[#sorted + 1] = part
+        end
+    end
+    for _, e in ipairs(open) do
+        sorted[#sorted + 1] = e.part
+        for _, part in ipairs(behind[e.part] or {}) do sorted[#sorted + 1] = part end
+    end
+    parts = sorted
+end
+
 function Layout()
     if not window then return end
+    Sort()
     local show = #open > 0 or ns.testing == true -- in test mode it stays, to be placed
     local fresh = not window:IsShown()
     if show and fresh then window.alpha = 0 end
@@ -282,7 +331,7 @@ function Layout()
     for _, e in ipairs(open) do stays[e] = true end
     for _, part in ipairs(parts) do
         if not part.leaving and not stays[part.entry] then
-            if GameTooltip:IsOwned(part.item) or GameTooltip:IsOwned(part.item.hover) then GameTooltip:Hide() end
+            HideTooltip(part)
             part.leaving = true
         end
     end
@@ -307,6 +356,7 @@ function Layout()
             if GameTooltip:IsOwned(f) then f:UpdateTooltip() end
         end
     end
+    SortParts()
     window.view:SetSize(ns.db.width, ns.db.height - HEAD - 1)
     window.full = y + 4
     ScrollTo(window.scrolled)

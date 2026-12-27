@@ -404,6 +404,36 @@ def rolling_in_the_window():
     """)
 
 @test
+def chosen_items_go_to_the_bottom():
+    game().execute("""
+      local function order() local s="" for _,c in ipairs(cards()) do s=s..c.entry.rec.roll.id..(c.choosing and "? " or " ") end return s end
+      for i=1,4 do start(i,3) end assert(order()=="1? 2? 3? 4? ") advance(0.5)
+      press(cards()[1],"greed") assert(order()=="2? 3? 4? 1 " and rolled[1]=="1:2",order())
+      -- the next item came under the mouse: a double click doesn't roll on it
+      press(cards()[1],"greed") assert(#rolled==1) advance(0.5)
+      press(cards()[2],"pass") assert(order()=="2? 4? 1 3 ",order()) advance(0.5)
+      start(5,4) assert(order()=="2? 4? 5? 1 3 ","a new item goes above the chosen ones") advance(0.5)
+      press(cards()[3],"need") assert(order()=="2? 4? 1 3 5 ",order())
+      advance(0.5) press(cards()[2],"need") advance(0.5) press(cards()[1],"need") assert(order()=="1 3 5 4 2 ",order())
+      -- an item that was only listed goes up when its roll begins
+      history[7]={D(2,1,{R("Rowan","ROGUE",4)})} update(7,1) assert(#cards()==6) start(9,2) assert(#cards()==6 and order():find("^9%? 1 "),order())
+      local y=8 for _,c in ipairs(cards()) do assert(c.points[1][3]==-y,"gap or overlap") y=y+c.h end
+    """)
+
+@test
+def chosen_items_move_smoothly():
+    g = game(animate=True); g.execute(SMOOTH)
+    g.execute("""
+      for i=1,3 do start(i,3) end step(60) advance(0.5) local a,b=cards()[1],cards()[2] local y=top(b)
+      press(a,"greed") assert(a.leaving and top(b)==y and #cards()==3 and neat()==4,"it jumped")
+      local new=cards()[3] assert(new~=a and new.entry==a.entry and new.tall==0)
+      local last=y while top(b)>8 do step() assert(top(b)<=last and last-top(b)<y*0.35,"it jumped") last=top(b) neat() end
+      step(60) assert(neat()==3 and new.tall==new.full and new.alpha==1 and not a.shown and cards()[1]==b)
+      -- the last one stays where it is
+      local c=cards()[2] press(b,"pass") step(60) advance(0.5) assert(cards()[1]==c)
+    """)
+
+@test
 def rolls_show_whatever_the_options_say():
     game().execute("""
       ns.db.quality2=false ns.db.inWorld=false ns.db.when="end" start(5,2) start(6,1) assert(#cards()==2,"an item to roll on was hidden") advance(0.5)
@@ -450,8 +480,8 @@ def smooth_items():
       -- buttons that just moved take no click, and once settled they do
       a.item.scripts.OnClick(a.item,"LeftButton") step(4) press(b,"pass") assert(#rolled==0) a.item.scripts.OnClick(a.item,"LeftButton") advance(0.4) press(b,"pass") assert(rolled[1]=="2:0")
       -- a taken-off item closes; the other one takes its place, and its frame is used again
-      press(a,"pass") a.item.scripts.OnClick(a.item,"RightButton") assert(#cards()==1,#cards()) assert(neat()==2,"gone at once") step(3) assert(neat()==2 and a.alpha<1,"no fade") step(60) assert(neat()==1,neat()) assert(top(b)==8,top(b))
-      local n=#frames start(3,3) step(60) assert(#cards()==2 and cards()[2]==a and a.alpha==1 and a.h==a.full)
+      press(a,"pass") step(60) assert(cards()[1]==b and #cards()==2) a=cards()[2] b.item.scripts.OnClick(b.item,"RightButton") a,b=b,a assert(#cards()==1,#cards()) assert(neat()==2,"gone at once") step(3) assert(neat()==2 and a.alpha<1,"no fade") step(60) assert(neat()==1,neat()) assert(top(b)==8,top(b))
+      local n=#frames start(3,3) step(60) assert(#cards()==2 and cards()[1]==a and a.alpha==1 and a.h==a.full)
       for _,f in ipairs(frames) do if f.who then assert(f.parent~=a,"names of the old item") end end
     """)
 
@@ -533,8 +563,8 @@ def test_mode_keeps_going():
 @test
 def first_rolls_and_commands():
     game().execute("""
-      SlashCmdList.LOOTBOARD("test") advance(1) assert(#cards()==3) press(cards()[1],"greed") advance(14)
-      assert(rows(cards()[1])=="Brannoc:greed:88 Oakheart:greed:63 Rowan:greed:47 Tarquin:greed:12 Sylwen:pass:", rows(cards()[1]))
+      SlashCmdList.LOOTBOARD("test") advance(1) assert(#cards()==3) press(cards()[1],"greed") local c=cards()[3] advance(14)
+      assert(rows(c)=="Brannoc:greed:88 Oakheart:greed:63 Rowan:greed:47 Tarquin:greed:12 Sylwen:pass:", rows(c))
       SlashCmdList.LOOTBOARD("test") assert(not LootBoardFrame.shown) LootBoard_OnAddonCompartmentClick("LootBoard","RightButton") assert(LootBoardHistory.shown)
       SlashCmdList.LOOTBOARD("test") assert(#cards()==3)
       LootBoardFrame.scripts.OnDragStop() assert(ns.db.x==500)

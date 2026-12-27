@@ -4,6 +4,11 @@ All notable changes to LootBoard. The format follows [Keep a Changelog](https://
 
 ## [Unreleased]
 
+## [0.14.0-beta.2] - 2026-12-26
+
+### Changed
+- Items you still have to choose for stand at the top of the roll window. Once you pick Need, Greed or Pass, the item goes to the bottom. A new drop goes above the items you already chose for.
+
 ## [0.14.0-beta.1] - 2026-12-26
 
 ### Added
