@@ -1,6 +1,7 @@
 # LootBoard
 
 [![CI](https://github.com/Kdcargill/LootBoard/actions/workflows/ci.yml/badge.svg)](https://github.com/Kdcargill/LootBoard/actions/workflows/ci.yml)
+[![CurseForge](https://img.shields.io/badge/CurseForge-LootBoard-F16436?logo=curseforge&logoColor=white)](https://www.curseforge.com/wow/addons/lootboard)
 
 A loot roll addon for **World of Warcraft: Forever**. One small window shows every item your group is rolling on, lets you roll, and shows who rolled what.
 
@@ -36,6 +37,9 @@ It uses EllesmereUI's accent color and font if you have it, and works without it
 **To get the game's own roll windows back,** switch off **Roll in this window** and type `/reload`.
 
 ## Install
+**Easiest:** install LootBoard from [CurseForge](https://www.curseforge.com/wow/addons/lootboard) with the CurseForge app, which also keeps it up to date.
+
+**By hand:**
 1. Click **Code > Download ZIP** and unzip it.
 2. Rename the folder to `LootBoard` and put it in `World of Warcraft\_forever_\Interface\AddOns\`, so you have `AddOns\LootBoard\LootBoard.toc`.
 3. Restart the game.
