@@ -4,6 +4,11 @@ All notable changes to LootBoard. The format follows [Keep a Changelog](https://
 
 ## [Unreleased]
 
+## [0.16.0] - 2026-12-28
+
+### Added
+- **Only as tall as the items**, a new option on the page Roll Window, off at the start. The roll window grows and shrinks with what is in it, so there is no empty space. **Height** is then the most it gets, and what doesn't fit scrolls. It goes well with **Rolls only under the mouse**.
+
 ## [0.15.0] - 2026-12-28
 
 The same addon files as 0.15.0-beta.1, so the game shows that version.

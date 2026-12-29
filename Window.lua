@@ -21,13 +21,16 @@ local Layout, Move
 local ask         -- the box above the window that asks if you are sure
 
 local function PlaceWindow()
-    window:SetSize(ns.db.width, ns.db.height)
-    Style.Place(window, ns.db, 355, 160)
+    window:SetWidth(ns.db.width)
+    Style.Place(window, ns.db, 355, 160, window.down)
     if ask then ask.place() end
 end
 local function Moved(x, y)
     ns.db.x, ns.db.y = x, y
+    -- it stays where it was let go, also when it had come down to the item under the mouse
+    hover, gap, window.gap, window.down = nil, 0, 0, 0
     PlaceWindow()
+    Layout()
 end
 
 -- Once closed, later rolls in the same fight don't bring it back.
@@ -200,15 +203,29 @@ local function Fill(part, entry, index)
 end
 
 -- Scrolls to a height, as far as there is something to see. It gets there in Move.
-local function Most() return math.max(0, math.ceil(window.full - window.view:GetHeight())) end
+local function Room() return ns.db.height - HEAD - 1 end
+local function Most() return math.max(0, math.ceil(window.full - Room())) end
 local function ScrollTo(value)
     window.scrolled = math.max(0, math.min(Most(), value))
     moving = true
 end
 
-local function ShowScroll()
+local function ShowView()
     local most, at = Most(), window.scrollAt
-    window.view:SetVerticalScroll(at)
+    -- Fitted to the items, the window ends where they do, and the empty space above them
+    -- is left out too: its top comes down. The items stay where they are on the screen.
+    local top, bottom = 0, Room()
+    if ns.db.fit then
+        top = math.floor(math.max(0, window.gap - at))
+        bottom = math.max(top + 32, math.min(bottom, math.ceil(window.ends + 4 - at)))
+    end
+    window.view:SetSize(ns.db.width, bottom - top)
+    window:SetHeight(HEAD + 1 + bottom - top)
+    if window.down ~= top then
+        window.down = top
+        PlaceWindow()
+    end
+    window.view:SetVerticalScroll(at + top)
     local bar = window.bar
     bar:SetShown(most > 0)
     if most > 0 then
@@ -282,7 +299,8 @@ function Move(k)
     window.items:SetSize(ns.db.width, math.max(window.full, y + 4))
     window.scrollAt = Near(window.scrollAt, window.scrolled, k)
     if window.scrollAt ~= window.scrolled then moving = true end
-    ShowScroll()
+    window.ends = y
+    ShowView()
 end
 
 -- What still needs your choice stands at the top, oldest first. Once you chose, an item
@@ -438,7 +456,6 @@ function Layout()
             if GameTooltip:IsOwned(f) then f:UpdateTooltip() end
         end
     end
-    window.view:SetSize(ns.db.width, ns.db.height - HEAD - 1)
     -- An item above it that closes leaves its room at the top, so nothing moves away from the mouse.
     if not hovering then gap = 0 elseif over then
         hoverAt = hoverAt or hover.part.at or over
@@ -450,7 +467,7 @@ function Layout()
     if reveal and over and not hover.part.choosing then
         local part = hover.part
         local below = open[#open] ~= hover and Style.LINE or 0
-        up = over + gap + part.full + 4 + below - window.scrolled - window.view:GetHeight()
+        up = over + gap + part.full + 4 + below - window.scrolled - Room()
         up = math.max(0, math.min(up, part.full - reveal - 5, over + gap - window.scrolled))
         local room = math.min(gap, up)
         gap, hoverAt, up = gap - room, hoverAt - room, up - room
@@ -563,7 +580,7 @@ local function CreateWindow()
     window.count:SetPoint("TOPRIGHT", -66, -9)
     window.count:SetTextColor(1, 1, 1, Style.DIM)
     window.empty = Style.Text(window, 11)
-    window.empty:SetPoint("CENTER")
+    window.empty:SetPoint("CENTER", window, "CENTER", 0, -HEAD / 2)
     window.empty:SetText("Waiting for a roll")
     window.empty:SetTextColor(1, 1, 1, Style.DIM)
     local rule = window:CreateTexture(nil, "ARTWORK")
@@ -579,6 +596,8 @@ local function CreateWindow()
     window.view:SetScrollChild(window.items)
     window.scrolled, window.scrollAt, window.full, window.alpha, window.target = 0, 0, 0, 0, 0
     window.gap, window.hovering = 0, ns.db.hoverRolls
+    window.down, window.ends = 0, 8
+    window:SetHeight(ns.db.height)
     window:EnableMouseWheel(true)
     window:SetScript("OnMouseWheel", function(_, delta)
         ScrollTo(window.scrolled - delta * 40)
@@ -595,7 +614,7 @@ local function CreateWindow()
     bar:SetScript("OnValueChanged", function(_, value)
         if window.quiet then return end -- not dragged, only following
         window.scrolled, window.scrollAt = value, value
-        window.view:SetVerticalScroll(value)
+        ShowView()
     end)
     window.bar = bar
     PlaceWindow()

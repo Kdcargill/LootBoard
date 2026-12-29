@@ -3,7 +3,7 @@
 local _, ns = ...
 local Style = ns.Style
 
-local WIDTH, HEIGHT, SIDE, PAD, ROW = 660, 420, 130, 18, 32
+local WIDTH, HEIGHT, SIDE, PAD, ROW = 660, 440, 130, 18, 32
 
 local window
 local pages, tabs = {}, {}
@@ -43,6 +43,7 @@ local PAGES = {
             get = function() return math.floor(ns.db.scale * 100 + 0.5) end, set = function(v) ns.SetScale(v / 100) end },
           Slider("opacity", "Background", 0, 100, 5, "How solid it is, in percent. Lower: you can see the game through it.") },
         { Slider("width", "Width", 200, 400, 10), Slider("height", "Height", 150, 800, 10, "The window keeps this height. What doesn't fit scrolls.") },
+        { Toggle("fit", "Only as tall as the items", "The window grows and shrinks with what is in it, so there is no empty space. Height is then the most it gets, and what doesn't fit scrolls.") },
         { Toggle("locked", "Lock in place", "The window and the list can't be dragged by accident."),
           Button("Position", "Put it back", function() ns.ResetPositions() end) } },
       { "How Long",

@@ -361,13 +361,15 @@ function Style.ItemButton(button, getRecord)
 end
 
 -- Positions are saved as the window's top left corner, in its own scale.
-function Style.Place(frame, saved, x, y)
+-- down: how far under its place it stands for now.
+function Style.Place(frame, saved, x, y, down)
+    down = down or 0
     frame:SetScale(ns.db.scale)
     frame:ClearAllPoints()
     if saved.x and saved.y then
-        frame:SetPoint("TOPLEFT", UIParent, "BOTTOMLEFT", saved.x, saved.y)
+        frame:SetPoint("TOPLEFT", UIParent, "BOTTOMLEFT", saved.x, saved.y - down)
     else
-        frame:SetPoint("TOPLEFT", UIParent, "CENTER", x, y)
+        frame:SetPoint("TOPLEFT", UIParent, "CENTER", x, y - down)
     end
 end
 

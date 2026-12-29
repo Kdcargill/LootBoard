@@ -562,6 +562,44 @@ def rolls_only_under_the_mouse():
     ''')
 
 @test
+def window_fits_the_items():
+    for smooth in (True, False):
+        g = game("LootBoardDB={fit=true,hoverRolls=true,x=300,y=900,height=500}", animate=smooth); g.execute(SMOOTH)
+        g.execute('''
+      local function roll(i) history[i]={D(3,1,{R("Ann","MAGE",3),R("Bob","WARRIOR",3),R("Cid","PRIEST",3)})} update(i,1) end
+      for i=1,4 do roll(i) end step(60) local w=LootBoardFrame local a,b,c,d=unpack(cards())
+      local function top_y() return w.points[1][5] end
+      -- where something is on the screen, down from the place of the window
+      local function screen(p) return 900-top_y()+28+top(p)-w.view.scroll end
+      local function tight() local first,last=cards()[1],cards()[#cards()]
+        assert(math.abs(screen(first)-(900-top_y())-28-8)<=1,"empty space at the top") local ends=screen(last)+last.tall+4 local low=900-top_y()+w.h
+        assert(math.abs(low-ends-1)<=1,"empty space at the bottom") assert(w.view.h==w.h-29) end
+      assert(w.h<370 and top_y()==900) tight()
+      local mouse w.view.IsMouseOver=function() return mouse~=nil and mouse>=900-top_y()+28 and mouse<900-top_y()+w.h end
+      w.IsMouseOver=function() return mouse~=nil and mouse>=900-top_y() and mouse<900-top_y()+w.h end
+      GetCursorPosition=function() return 0,900-(mouse or 0) end
+      for _,p in ipairs{a,b,c,d} do p.IsMouseOver=function(p) return mouse~=nil and mouse>=screen(p) and mouse<screen(p)+p.tall end p.GetTop=function(p) return 900-screen(p) end end
+      -- down over the items: the top comes along, the item under the mouse stays, and there is never empty space
+      for i,p in ipairs{a,b,c,d} do mouse=screen(p)+6 step(4) local y=screen(p)
+        for i=1,60 do step() tight() assert(math.abs(screen(p)-y)<1,"it moved under the mouse") end assert(rows(p)~="") end
+      assert(top_y()<900-50)
+      -- dropped there, it stays there
+      w.GetTop=function() return top_y() end w.GetLeft=function() return 300 end local y=top_y()
+      w.scripts.OnDragStart() w.scripts.OnDragStop() assert(ns.db.y==y and top_y()==y and w.gap==0) ns.db.y=900 mouse=nil ns.Apply() step(60) assert(top_y()==900) tight()
+      ns.db.height=370 ns.Apply()
+      -- never taller than the height in the options, then it scrolls
+      for i=5,20 do roll(i) end step(80) assert(w.h==370 and w.bar.shown,w.h) w.scripts.OnMouseWheel(w,-1) step(60) assert(w.view.scroll==40 and w.h==370 and top_y()==900)
+      w.bar:SetValue(0) step(5) assert(w.view.scroll==0)
+      mouse=300 step(60) assert(w.h<=370) mouse=nil step(60)
+      -- the rolls end one after another and it gets smaller, and empty in test mode it has room for its text
+      ns.db.hoverRolls=false ns.Apply() step(80) assert(w.h==370)
+      ns.CloseAll() step(80) assert(not w.shown) roll(30) step(60) tight()
+      SlashCmdList.LOOTBOARD("reset") step(60) assert(w.points[1][5]==160)
+      ns.CloseAll() step(80) for q=2,5 do ns.db["quality"..q]=false end SlashCmdList.LOOTBOARD("test") step(60) assert(w.shown and w.empty.shown and w.h==61,w.h)
+      ns.db.fit=false ns.Apply() step(5) assert(w.h==370)
+    ''')
+
+@test
 def rolls_under_the_mouse_and_choosing():
     g = game("LootBoardDB={hoverRolls=true}", animate=True); g.execute(SMOOTH)
     g.execute('''

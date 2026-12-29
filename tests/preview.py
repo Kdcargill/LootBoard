@@ -109,8 +109,8 @@ def options(page):
     lua.execute("""for _,f in ipairs(frames) do if f.kind=="Slider" and f.parent.option then local o=f.parent.option
       f.thumb.points={{"LEFT",(f.value-o.min)/(o.max-o.min)*74,0}} f.thumb.bgcolor={1,1,1,1} end end""")
     o = lua.eval("LootBoardOptions"); o.points = lua.table_from([lua.table_from(["TOPLEFT", 0, 0])])
-    res = []; draw(o, (0, 0, 660, 420), res)
-    return f'<div style="position:relative;width:660px;height:420px;margin:0 0 14px">{res[0][1]}</div>'
+    res = []; draw(o, (0, 0, 660, 440), res)
+    return f'<div style="position:relative;width:660px;height:440px;margin:0 0 14px">{res[0][1]}</div>'
 CSS = "@font-face{font-family:H;src:url(font.ttf)}i{position:absolute;display:block}.t{font:normal 12px H;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;text-shadow:1px 1px #000c}"
 (out_dir / "options.html").write_text(f'<!doctype html><meta charset=utf-8><style>{CSS}body{{margin:14px;background:linear-gradient(160deg,#2b3a35,#1c2430)}}</style>'
     + "".join(options(p) for p in ("What Shows", "Roll Window", "Sounds and More")), encoding="utf-8")
