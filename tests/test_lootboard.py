@@ -519,6 +519,68 @@ def smooth_items():
     """)
 
 @test
+def rolls_only_under_the_mouse():
+    for smooth in (True, False):
+        g = game(animate=smooth); g.execute(SMOOTH)
+        g.execute('''
+      assert(ns.db.hoverRolls==false)
+      history[7]={} for i=1,4 do history[7][i]=D(3,i,{R("Ann","MAGE",3),R("Bob","WARRIOR",3),R("Cid","PRIEST",4)}) end update(7,1) step(60)
+      local w=LootBoardFrame local a,b,c,d=unpack(cards()) assert(rows(a)=="Ann:greed: Bob:greed:")
+      -- a pretend mouse, at a height in the list, that really is on what is drawn there
+      local mouse
+      w.view.IsMouseOver=function() return mouse~=nil end w.IsMouseOver=w.view.IsMouseOver
+      local function over(p) if not mouse then return false end local m=mouse+w.view.scroll return m>=top(p) and m<top(p)+p.tall end
+      for _,p in ipairs{a,b,c,d} do p.IsMouseOver=over p.GetTop=function() return 600+w.view.scroll-top(p) end end
+      GetCursorPosition=function() return 0,600-(mouse or 0) end
+      local function opened() local s="" for i,p in ipairs{a,b,c,d} do if p.entry and p.full>40 then s=s..i end end return s end
+      local function apart() local y=8+w.gap for _,p in ipairs(cards()) do assert(math.abs(top(p)-y)<0.01,"a gap or an overlap") y=y+p.tall end end
+      a.item.scripts.OnClick(a.item,"LeftButton") a.item.scripts.OnClick(a.item,"LeftButton")
+      ns.db.hoverRolls=true ns.Apply() step(60) assert(opened()=="",opened())
+      mouse=top(a)+5 step(60) assert(opened()=="1" and rows(a)=="Ann:greed: Bob:greed:" and rows(b)=="") apart()
+      -- down to the next one: it opens, the first closes, and nothing runs away from the mouse
+      mouse=top(b)+5 local y=top(b) for i=1,60 do step() assert(math.abs(top(b)-y)<1,"it moved under the mouse") apart() end assert(opened()=="2")
+      mouse=top(c)+5 step(5) mouse=top(d)+29 step(4) y=top(d) for i=1,60 do step() assert(math.abs(top(d)-y)<1,"it moved under the mouse") apart() end assert(opened()=="4",opened())
+      -- back up, over the names of an open item, and into the empty space above
+      mouse=top(c)+5 step(60) assert(opened()=="3") mouse=top(c)+c.tall-3 step(30) assert(opened()=="3")
+      assert(w.gap>20) y=top(a) mouse=9 step(60) assert(opened()=="" and math.abs(top(a)-y)<1)
+      -- away: all closed, back at the top
+      mouse=nil step(60) assert(opened()=="" and top(a)==8 and w.gap==0) apart()
+      -- a click keeps it open, another one doesn't; + and - do it for all
+      mouse=top(b)+5 step(60) b.item.scripts.OnClick(b.item,"LeftButton") mouse=nil step(60) assert(opened()=="2")
+      mouse=top(b)+5 step(60) b.item.scripts.OnClick(b.item,"LeftButton") step(20) assert(opened()=="2") mouse=nil step(60) assert(opened()=="")
+      for _,e in ipairs(cards()) do e.entry.rec.small=false end ns.Apply() step(60) assert(opened()=="1234") for _,e in ipairs(cards()) do e.entry.rec.small=true end ns.Apply() step(60) assert(opened()=="")
+      mouse=top(a)+5 step(60) assert(opened()=="1","closed by the - button, it still opens under the mouse")
+      -- one that doesn't fit comes into view, up to where the mouse is still on it: into the empty space, or by scrolling
+      ns.db.height=190 ns.Apply() mouse=nil step(60)
+      for _,p in ipairs{a,b,c,d} do
+        mouse=math.min(top(p)-w.view.scroll+14,w.view.h-2) step(4) assert(over(p),"the next one is out of reach")
+        for i=1,60 do step() assert(over(p),"it left the mouse") apart() end
+        assert(rows(p)=="Ann:greed: Bob:greed:" and top(p)>=w.view.scroll and top(p)+p.full<=w.view.scroll+w.view.h+4,"out of sight") end
+      ns.db.height=370 mouse=nil ns.Apply() step(60)
+      -- switched off again: as the options say
+      ns.db.hoverRolls=false ns.Apply() step(60) assert(opened()=="1234" and top(a)==8) apart()
+    ''')
+
+@test
+def rolls_under_the_mouse_and_choosing():
+    g = game("LootBoardDB={hoverRolls=true}", animate=True); g.execute(SMOOTH)
+    g.execute('''
+      for i=1,3 do start(i,3) history[i]={D(3,1,{R("Ann","MAGE",3),R("Bob","MAGE",3)})} end for i=1,3 do update(i,1) end step(60)
+      local w,mouse=LootBoardFrame,nil w.view.IsMouseOver=function() return mouse~=nil end w.IsMouseOver=w.view.IsMouseOver
+      getmetatable(w).__index.IsMouseOver=function(p) return p.rows~=nil and mouse~=nil and mouse>=top(p) and mouse<top(p)+p.tall end
+      local a,b=cards()[1],cards()[2] assert(a.choose.shown and rows(a)=="")
+      mouse=top(a)+40 step(60) assert(rows(a)=="Ann:greed: Bob:greed:")
+      -- the buttons of the next item stay under the mouse, and take a click at once
+      mouse=top(b)+40 local y=top(b) step(4) assert(math.abs(top(b)-y)<1 and b.choose.shown) press(b,"greed") assert(rolled[1]=="2:2",tostring(rolled[1]))
+      step(80) local n=0 for _,p in ipairs(cards()) do if rows(p)~="" then n=n+1 end end assert(n<=1 and #cards()==3 and cards()[3].entry.rec.roll.id==2)
+      -- all kinds of moves for a while: never more than one open, and it all closes in the end
+      math.randomseed(7) SlashCmdList.LOOTBOARD("test")
+      for i=1,600 do step(math.random(8)) if i%5==0 then advance(0.6) end mouse=math.random(5)>1 and math.random(0,300) or nil
+        local c=cards() if #c>0 and i%9==0 then press(c[math.random(#c)],({"need","greed","pass"})[math.random(3)]) end end
+      mouse=nil step(80) assert(w.gap==0) for _,p in ipairs(cards()) do assert(rows(p)=="" and p.tall==p.full) end
+    ''')
+
+@test
 def smooth_rows_scroll_and_close():
     g = game(animate=True); g.execute(SMOOTH)
     g.execute("""

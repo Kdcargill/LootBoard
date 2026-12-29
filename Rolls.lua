@@ -372,7 +372,7 @@ local DEFAULTS = {
     -- how the windows look and behave
     scale = 1, width = 250, height = 370, opacity = 95,
     linger = 10, keepOpen = false, locked = false,
-    startAs = "open", showBar = true, barColor = "item", showPasses = true, showWaiting = true, showClassIcons = true,
+    startAs = "open", hoverRolls = false, showBar = true, barColor = "item", showPasses = true, showWaiting = true, showClassIcons = true,
     -- the rest
     soundNew = false, soundWin = false, chat = false, minimap = true, angle = 200,
 }

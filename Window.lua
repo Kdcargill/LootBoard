@@ -13,6 +13,10 @@ local open = {}    -- { rec, closeAt, part, choosing, turn }, from top to bottom
 local parts = {}   -- the frames on the window from top to bottom, also those on their way out
 local spare = {}   -- frames to use again
 local moving = false
+local hover        -- with rolls only under the mouse: the item the mouse is on
+local hoverAt      -- how far down it stands
+local reveal       -- it just opened: how far the mouse is from its top, to bring what doesn't fit into view
+local gap = 0      -- and the empty space above the items, so that this one stays where it is
 local Layout, Move
 local ask         -- the box above the window that asks if you are sure
 
@@ -42,8 +46,10 @@ function ns.Dismiss(rec)
     rec.show = false
 end
 
--- Does an item show everyone's roll? As the options say, until you click it.
+-- Does an item show everyone's roll? As the options say, until you click it. With rolls
+-- only under the mouse, a click keeps an item open, and another one lets go of it.
 local function Expanded(rec)
+    if ns.db.hoverRolls then return rec.small == false or (hover ~= nil and hover.rec == rec) end
     if rec.small ~= nil then return not rec.small end
     return ns.db.startAs == "open"
 end
@@ -61,7 +67,7 @@ local function NewPart()
             if not ns.Choosing(rec) or rec.info.fake then Close(part.entry) end
             return
         end
-        rec.small = Expanded(rec)
+        if ns.db.hoverRolls then rec.small = rec.small == false else rec.small = Expanded(rec) end
         Layout()
     end)
     item:SetPoint("TOPLEFT", PAD, 0)
@@ -244,7 +250,9 @@ function Move(k)
     end
     if closing then return end -- the whole window fades as it is
 
-    local y = 8
+    window.gap = Near(window.gap, gap, k)
+    if window.gap ~= gap then moving = true end
+    local y = 8 + window.gap
     for i = #parts, 1, -1 do
         local part = parts[i]
         if part.leaving and (k == 1 or part.tall < 1) then
@@ -297,6 +305,7 @@ local function Sort()
         if was[e] and was[e] ~= i and e.part then
             HideTooltip(e.part)
             e.part.leaving, e.part = true, nil
+            if hover == e then hover = nil end
         end
     end
 end
@@ -388,6 +397,11 @@ function Layout()
     if not window then return end
     -- chosen another way, or too late: nothing left to ask
     if ask and ask.rec and not (ask.rec.open and ns.Choosing(ask.rec)) then ask:Hide() end
+    local hovering = ns.db.hoverRolls
+    if window.hovering ~= hovering then -- just switched: what was clicked before doesn't count
+        window.hovering = hovering
+        for _, e in ipairs(open) do e.rec.small = nil end
+    end
     Sort()
     local show = #open > 0 or ns.testing == true -- in test mode it stays, to be placed
     local fresh = not window:IsShown()
@@ -396,6 +410,7 @@ function Layout()
 
     local stays = {}
     for _, e in ipairs(open) do stays[e] = true end
+    if not hovering or not stays[hover or 0] then hover = nil end
     for _, part in ipairs(parts) do
         if not part.leaving and not stays[part.entry] then
             HideTooltip(part)
@@ -403,6 +418,7 @@ function Layout()
         end
     end
     local y, choices = 8, 0
+    local over -- how far down the item under the mouse comes on its own
     for i, e in ipairs(open) do
         local part = e.part
         if not part then
@@ -410,23 +426,46 @@ function Layout()
             e.part, part.entry = part, e
             parts[#parts + 1] = part
         end
-        if part.y ~= y then part.movedAt = GetTime() end
-        part.y = y
         Fill(part, e, i)
         if not part.tall then -- new: it opens up, or comes in with the window
             part.tall, part.alpha, part.at = fresh and part.full or 0, fresh and 1 or 0, nil
         end
         if part.choosing then choices = choices + 1 end
+        if e == hover then over = y end
         y = y + part.full
         part:Show()
         for _, f in ipairs({ part.item, part.item.hover }) do
             if GameTooltip:IsOwned(f) then f:UpdateTooltip() end
         end
     end
-    SortParts()
     window.view:SetSize(ns.db.width, ns.db.height - HEAD - 1)
+    -- An item above it that closes leaves its room at the top, so nothing moves away from the mouse.
+    if not hovering then gap = 0 elseif over then
+        hoverAt = hoverAt or hover.part.at or over
+        gap = math.max(0, hoverAt - over)
+    end
+    -- What of its rolls doesn't fit comes up, with the line of the next item, into that room first. Never so
+    -- far that the mouse is off it, and never from under its buttons.
+    local up = 0
+    if reveal and over and not hover.part.choosing then
+        local part = hover.part
+        local below = open[#open] ~= hover and Style.LINE or 0
+        up = over + gap + part.full + 4 + below - window.scrolled - window.view:GetHeight()
+        up = math.max(0, math.min(up, part.full - reveal - 5, over + gap - window.scrolled))
+        local room = math.min(gap, up)
+        gap, hoverAt, up = gap - room, hoverAt - room, up - room
+    end
+    reveal = nil
+    y = 8 + gap
+    for _, e in ipairs(open) do
+        local part = e.part
+        if part.y ~= y then part.movedAt = GetTime() end
+        part.y = y
+        y = y + part.full
+    end
+    SortParts()
     window.full = y + 4
-    ScrollTo(window.scrolled)
+    ScrollTo(window.scrolled + up)
     if choices > 0 then
         window.count:SetText(choices .. " to choose")
         window.count:SetTextColor(Style.Accent())
@@ -445,6 +484,26 @@ function Layout()
     end
     -- the first step: a new window has everything in its place and only fades in
     Move(ns.db.animate and 0 or 1)
+end
+
+-- Rolls only under the mouse: opens the item it is on and closes the last one.
+local function Hover()
+    if not ns.db.hoverRolls then return end
+    local inside, over = window.view:IsMouseOver(), nil
+    if inside then
+        for _, e in ipairs(open) do
+            if e.part and e.part:IsMouseOver() then over = e break end
+        end
+    end
+    if over == hover and (inside or gap == 0) then return end
+    hover, hoverAt, reveal = over, nil, nil
+    if over then
+        local part, _, mouse = over.part, GetCursorPosition()
+        hoverAt = part.at
+        reveal = math.max(0, math.min(part.tall, part:GetTop() - mouse / part:GetEffectiveScale()))
+    end
+    if not inside then gap = 0 end
+    Layout()
 end
 
 -- Moves the bars and takes finished items off. Runs only while the window is open.
@@ -519,6 +578,7 @@ local function CreateWindow()
     window.items:SetSize(1, 1)
     window.view:SetScrollChild(window.items)
     window.scrolled, window.scrollAt, window.full, window.alpha, window.target = 0, 0, 0, 0, 0
+    window.gap, window.hovering = 0, ns.db.hoverRolls
     window:EnableMouseWheel(true)
     window:SetScript("OnMouseWheel", function(_, delta)
         ScrollTo(window.scrolled - delta * 40)
@@ -548,6 +608,7 @@ local function CreateWindow()
         wait = wait + elapsed
         if wait < 0.05 then return end
         wait = 0
+        Hover()
         Tick()
     end)
 end
