@@ -4,7 +4,9 @@ All notable changes to LootBoard. The format follows [Keep a Changelog](https://
 
 ## [Unreleased]
 
-## [0.15.0-beta.1] - 2026-12-28
+## [0.15.0] - 2026-12-28
+
+The same addon files as 0.15.0-beta.1, so the game shows that version.
 
 ### Added
 - **Rolls only under the mouse**, a new option on the page Roll Window, off at the start. Every item stays small and shows everyone's roll only while your mouse is on it. Click an item to keep it open. Need, Greed and Pass always stay in view.
