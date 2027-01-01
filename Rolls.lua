@@ -370,7 +370,7 @@ local DEFAULTS = {
     quality2 = true, quality3 = true, quality4 = true, quality5 = true,
     inDungeons = true, inRaids = true, inWorld = true,
     -- how the windows look and behave
-    scale = 1, width = 250, height = 370, fit = false, opacity = 95,
+    scale = 1, width = 250, height = 370, fit = false, oldestFirst = false, opacity = 95,
     linger = 10, keepOpen = false, locked = false,
     startAs = "open", hoverRolls = false, showBar = true, barColor = "item", showPasses = true, showWaiting = true, showClassIcons = true,
     -- the rest

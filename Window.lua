@@ -304,8 +304,9 @@ function Move(k)
 end
 
 -- What still needs your choice stands at the top, oldest first. Once you chose, an item
--- goes to the bottom: it closes where it was and opens up there.
-local turns = 0
+-- goes to the bottom: it closes where it was and opens up there. With the option Oldest item
+-- at the top, every item keeps the place it got when it dropped.
+local turns, drops = 0, 0
 local function Sort()
     local was = {}
     for i, e in ipairs(open) do
@@ -316,6 +317,7 @@ local function Sort()
         end
     end
     table.sort(open, function(a, b)
+        if ns.db.oldestFirst then return a.drop < b.drop end
         if a.choosing ~= b.choosing then return a.choosing end
         return a.turn < b.turn
     end)
@@ -641,7 +643,8 @@ function ns.Show(rec)
         if e.rec == rec then return Layout() end
     end
     if #open == 0 then window.scrolled, window.scrollAt = 0, 0 end
-    open[#open + 1] = { rec = rec }
+    drops = drops + 1
+    open[#open + 1] = { rec = rec, drop = drops }
     rec.open = true
     -- one sound for drops that come together
     if ns.db.soundNew and GetTime() - lastSound > 1 then

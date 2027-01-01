@@ -454,6 +454,25 @@ def chosen_items_go_to_the_bottom():
     """)
 
 @test
+def oldest_item_at_the_top():
+    for smooth in (True, False):
+        g = game("LootBoardDB={oldestFirst=true,linger=100}", animate=smooth); g.execute(SMOOTH)
+        g.execute("""
+          local function order() local s="" for _,c in ipairs(cards()) do if not c.leaving then s=s..c.entry.rec.roll.id..(c.choosing and "? " or " ") end end return s end
+          local function settle() step(60) advance(0.5) end
+          for i=1,3 do start(i,3) end settle() assert(order()=="1? 2? 3? ") local a,b,c=unpack(cards())
+          -- a choice leaves every item in its place, and nothing above it moves
+          local y=top(b) press(b,"greed") assert(order()=="1? 2 3? " and cards()[2]==b and not b.leaving and top(b)==y,order()) settle() assert(top(a)==8 and top(b)==y and cards()[3]==c)
+          press(a,"need") settle() assert(order()=="1 2 3? " and top(a)==8,order())
+          -- a new drop comes in below, also below what still waits
+          y=top(c) start(4,4) settle() assert(order()=="1 2 3? 4? " and top(c)==y,order()) press(cards()[4],"pass") settle() assert(order()=="1 2 3? 4 ",order())
+          assert(neat()==4 and LootBoardFrame.count.text=="1 to choose")
+          -- switched off and on while items are in the window
+          ns.db.oldestFirst=false ns.Apply() settle() assert(order():find("^3%? ") and neat()==4,order()) start(5,2) settle() assert(order():find("^3%? 5%? "),order())
+          ns.db.oldestFirst=true ns.Apply() settle() assert(order()=="1 2 3? 4 5? " and neat()==5,order())
+        """)
+
+@test
 def chosen_items_move_smoothly():
     g = game(animate=True); g.execute(SMOOTH)
     g.execute("""

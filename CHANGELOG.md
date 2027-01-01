@@ -4,6 +4,11 @@ All notable changes to LootBoard. The format follows [Keep a Changelog](https://
 
 ## [Unreleased]
 
+## [0.17.0-beta.1] - 2027-01-01
+
+### Added
+- **Oldest item at the top**, a new option on the page Roll Window, off at the start. Items stay in the order they dropped: new ones come in below, and an item you chose for keeps its place instead of going to the bottom.
+
 ## [0.16.0] - 2026-12-28
 
 ### Added
